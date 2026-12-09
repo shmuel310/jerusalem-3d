@@ -59,6 +59,8 @@
               color: #d4af37;
               overflow-x: auto;
               margin: 0;
+              white-space: pre-wrap;
+              word-break: break-word;
             "
           >npm install
 npm run dev</pre>
@@ -67,37 +69,75 @@ npm run dev</pre>
     </div>
 
     <script>
-      function showBootError(reason) {
-        var title = document.getElementById('boot-title');
-        var msg = document.getElementById('boot-msg');
-        var cmd = document.getElementById('boot-cmd');
-        if (!title || !msg) return;
-        if (window.location.protocol === 'file:') {
-          title.textContent = 'Start with Vite Dev Server / 請使用 Vite 本地伺服器啟動';
-          msg.innerHTML =
-            'This repository uses TypeScript &amp; React Three Fiber and cannot run directly over <code>file://</code>. Run the commands below in the project folder, then open the local URL shown in your terminal.<br/><br/>本專案為 TypeScript + React Three Fiber 應用程式，無法直接雙擊 <code>index.html</code>（<code>file://</code>）執行。請於專案資料夾執行以下指令後開啟本機網址：';
-        } else {
-          title.textContent = 'Build Required / 需要先編譯網站內容';
-          msg.innerHTML =
-            'The app bundle failed to load (' +
-            reason +
-            '). If you are hosting on GitHub Pages, set <strong>Settings → Pages → Source</strong> to <strong>GitHub Actions</strong> (using <code>.github/workflows/deploy.yml</code>) instead of deploying the raw repository root. For local development, run:<br/><br/>應用程式未能載入（' +
-            reason +
-            '）。若使用 GitHub Pages 部署，請將 <strong>Settings → Pages → Source</strong> 設為 <strong>GitHub Actions</strong>（透過 <code>.github/workflows/deploy.yml</code> 自動編譯），而非直接部署原始碼根目錄。本機執行請輸入：';
+      (function () {
+        var shown = false;
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
         }
-        if (cmd) cmd.style.display = 'block';
-      }
+        window.showBootError = function (reason, detail) {
+          if (shown) return;
+          var fallback = document.getElementById('boot-fallback');
+          if (!fallback) return;
+          shown = true;
+          var title = document.getElementById('boot-title');
+          var msg = document.getElementById('boot-msg');
+          var cmd = document.getElementById('boot-cmd');
+          if (!title || !msg) return;
 
-      if (window.location.protocol === 'file:') {
-        showBootError('file://');
-      } else {
-        window.setTimeout(function () {
-          if (document.getElementById('boot-fallback')) {
-            showBootError('module script did not mount');
+          if (window.location.protocol === 'file:') {
+            title.textContent = 'Start with Vite Dev Server / 請使用 Vite 本地伺服器啟動';
+            msg.innerHTML =
+              'This repository uses TypeScript &amp; React Three Fiber and cannot run directly over <code>file://</code>. Run the commands below in the project folder, then open the local URL shown in your terminal.<br/><br/>本專案為 TypeScript + React Three Fiber 應用程式，無法直接雙擊 <code>index.html</code>（<code>file://</code>）執行。請於專案資料夾執行以下指令後開啟本機網址：';
+          } else if (detail) {
+            title.textContent = 'Application Error / 應用程式載入錯誤';
+            msg.innerHTML =
+              'The 3D viewer encountered a runtime error while starting:<br/><br/>三維模型啟動時發生錯誤：';
+            if (cmd) {
+              cmd.textContent = reason + '\n' + detail;
+              cmd.style.display = 'block';
+            }
+            return;
+          } else {
+            title.textContent = 'Build Required / 需要先編譯網站內容';
+            msg.innerHTML =
+              'The app bundle failed to load (<code>' +
+              escapeHtml(reason) +
+              '</code>). If you are hosting on GitHub Pages, set <strong>Settings → Pages → Source</strong> to <strong>GitHub Actions</strong> (using <code>.github/workflows/deploy.yml</code>) instead of deploying the raw repository root. For local development, run:<br/><br/>應用程式未能載入（<code>' +
+              escapeHtml(reason) +
+              '</code>）。若使用 GitHub Pages 部署，請將 <strong>Settings → Pages → Source</strong> 設為 <strong>GitHub Actions</strong>（透過 <code>.github/workflows/deploy.yml</code> 自動編譯），而非直接部署原始碼根目錄。本機執行請輸入：';
           }
-        }, 6000);
-      }
+          if (cmd) cmd.style.display = 'block';
+        };
+
+        window.addEventListener('error', function (e) {
+          if (document.getElementById('boot-fallback')) {
+            var msg = (e && e.message) || 'Script error';
+            var loc = e && e.filename ? e.filename + ':' + e.lineno : '';
+            window.showBootError(msg, loc || 'Check browser DevTools Console for details.');
+          }
+        });
+
+        window.addEventListener('unhandledrejection', function (e) {
+          if (document.getElementById('boot-fallback')) {
+            var reason = e && e.reason ? e.reason.message || String(e.reason) : 'Unhandled promise rejection';
+            window.showBootError(reason, e && e.reason && e.reason.stack ? e.reason.stack : 'Check browser DevTools Console.');
+          }
+        });
+
+        if (window.location.protocol === 'file:') {
+          window.showBootError('file://');
+        } else {
+          window.setTimeout(function () {
+            if (document.getElementById('boot-fallback')) {
+              window.showBootError('timed out waiting for React mount');
+            }
+          }, 15000);
+        }
+      })();
     </script>
-    <script type="module" src="/src/main.tsx" onerror="showBootError('failed to load /src/main.tsx')"></script>
+    <script type="module" src="/src/main.tsx" onerror="window.showBootError && window.showBootError('failed to load /src/main.tsx')"></script>
   </body>
 </html>
