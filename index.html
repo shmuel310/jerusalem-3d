@@ -12,7 +12,69 @@
     />
   </head>
   <body class="bg-[#181511] text-limestone-50 antialiased selection:bg-gold-400/30">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown only before React mounts, or if index.html is opened directly via file:// without Vite -->
+      <div
+        id="boot-fallback"
+        style="
+          min-height: 100vh;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px;
+          background: #181511;
+          color: #faf7f0;
+          font-family: 'Noto Sans TC', system-ui, sans-serif;
+        "
+      >
+        <div
+          style="
+            max-width: 560px;
+            width: 100%;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 16px;
+            background: #26211a;
+            padding: 28px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+          "
+        >
+          <p style="color: #d4af37; font-size: 12px; letter-spacing: 0.08em; margin: 0 0 6px;">
+            JERUSALEM AD 30–33 · 第二聖殿時期三維模型
+          </p>
+          <h1 id="boot-title" style="font-size: 20px; margin: 0 0 12px; font-weight: 700;">
+            Loading 3D Architectural Model…
+          </h1>
+          <p id="boot-msg" style="font-size: 14px; line-height: 1.65; color: #e5d9c3; margin: 0 0 16px;">
+            Initializing WebGL scene and 1st-century Jerusalem bedrock terrain.
+          </p>
+          <pre
+            id="boot-cmd"
+            style="
+              display: none;
+              background: #14110d;
+              border: 1px solid rgba(210, 192, 160, 0.25);
+              border-radius: 8px;
+              padding: 12px 14px;
+              font-size: 13px;
+              color: #d4af37;
+              overflow-x: auto;
+              margin: 0;
+            "
+          >npm install
+npm run dev</pre>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      if (window.location.protocol === 'file:') {
+        document.getElementById('boot-title').textContent =
+          'Start with Vite Dev Server / 請使用 Vite 本地伺服器啟動';
+        document.getElementById('boot-msg').innerHTML =
+          'This repository uses TypeScript &amp; React Three Fiber and cannot run directly over <code>file://</code>. Run the commands below in the project folder, then open the local URL shown in your terminal.<br/><br/>本專案為 TypeScript + React Three Fiber 應用程式，無法直接雙擊 <code>index.html</code>（<code>file://</code>）執行。請於專案資料夾執行以下指令後開啟本機網址：';
+        document.getElementById('boot-cmd').style.display = 'block';
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

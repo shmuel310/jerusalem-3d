@@ -1,9 +1,44 @@
-import React, { useEffect } from 'react';
+import React, { Component, ErrorInfo, ReactNode, useEffect } from 'react';
 import { JerusalemScene } from './scene/JerusalemScene';
 import { TopBar } from './ui/TopBar';
 import { TimelinePlayer } from './ui/TimelinePlayer';
 import { StoryDrawer } from './ui/StoryDrawer';
 import { useAppStore } from './store/useAppStore';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class SceneErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, message: error.message };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('3D Scene Error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-[#181511] p-6 text-center text-limestone-100">
+          <div className="max-w-md rounded-2xl border border-gold-400/40 bg-limestone-900/90 p-6 shadow-xl">
+            <h2 className="mb-2 font-serif text-lg font-bold text-gold-400">
+              WebGL Context Unavailable / 無法初始化 3D 繪圖環境
+            </h2>
+            <p className="text-xs leading-relaxed text-limestone-200">
+              {this.state.message || 'Please enable hardware acceleration / WebGL2 in your browser.'}
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export const App: React.FC = () => {
   const {
@@ -52,7 +87,9 @@ export const App: React.FC = () => {
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#181511]">
-      <JerusalemScene />
+      <SceneErrorBoundary>
+        <JerusalemScene />
+      </SceneErrorBoundary>
       <TopBar />
       <TimelinePlayer />
       <StoryDrawer />
