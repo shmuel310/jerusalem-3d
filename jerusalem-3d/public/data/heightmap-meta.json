@@ -1,0 +1,9 @@
+{
+  "size": 256,
+  "extentX": 2200.0,
+  "extentZ": 2000.0,
+  "minElev": 620.0,
+  "maxElev": 830.0,
+  "originElev": 743.0,
+  "source": "Procedural 1st-century AD bedrock reconstruction grounded in Ritmeyer (2015, pp. 11-13) and Notley (2015)."
+}
