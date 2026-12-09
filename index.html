@@ -13,7 +13,7 @@
   </head>
   <body class="bg-[#181511] text-limestone-50 antialiased selection:bg-gold-400/30">
     <div id="root">
-      <!-- Shown only before React mounts, or if index.html is opened directly via file:// without Vite -->
+      <!-- Shown only before React mounts, or if index.html is opened/served without Vite build -->
       <div
         id="boot-fallback"
         style="
@@ -67,14 +67,37 @@ npm run dev</pre>
     </div>
 
     <script>
+      function showBootError(reason) {
+        var title = document.getElementById('boot-title');
+        var msg = document.getElementById('boot-msg');
+        var cmd = document.getElementById('boot-cmd');
+        if (!title || !msg) return;
+        if (window.location.protocol === 'file:') {
+          title.textContent = 'Start with Vite Dev Server / 請使用 Vite 本地伺服器啟動';
+          msg.innerHTML =
+            'This repository uses TypeScript &amp; React Three Fiber and cannot run directly over <code>file://</code>. Run the commands below in the project folder, then open the local URL shown in your terminal.<br/><br/>本專案為 TypeScript + React Three Fiber 應用程式，無法直接雙擊 <code>index.html</code>（<code>file://</code>）執行。請於專案資料夾執行以下指令後開啟本機網址：';
+        } else {
+          title.textContent = 'Build Required / 需要先編譯網站內容';
+          msg.innerHTML =
+            'The app bundle failed to load (' +
+            reason +
+            '). If you are hosting on GitHub Pages, set <strong>Settings → Pages → Source</strong> to <strong>GitHub Actions</strong> (using <code>.github/workflows/deploy.yml</code>) instead of deploying the raw repository root. For local development, run:<br/><br/>應用程式未能載入（' +
+            reason +
+            '）。若使用 GitHub Pages 部署，請將 <strong>Settings → Pages → Source</strong> 設為 <strong>GitHub Actions</strong>（透過 <code>.github/workflows/deploy.yml</code> 自動編譯），而非直接部署原始碼根目錄。本機執行請輸入：';
+        }
+        if (cmd) cmd.style.display = 'block';
+      }
+
       if (window.location.protocol === 'file:') {
-        document.getElementById('boot-title').textContent =
-          'Start with Vite Dev Server / 請使用 Vite 本地伺服器啟動';
-        document.getElementById('boot-msg').innerHTML =
-          'This repository uses TypeScript &amp; React Three Fiber and cannot run directly over <code>file://</code>. Run the commands below in the project folder, then open the local URL shown in your terminal.<br/><br/>本專案為 TypeScript + React Three Fiber 應用程式，無法直接雙擊 <code>index.html</code>（<code>file://</code>）執行。請於專案資料夾執行以下指令後開啟本機網址：';
-        document.getElementById('boot-cmd').style.display = 'block';
+        showBootError('file://');
+      } else {
+        window.setTimeout(function () {
+          if (document.getElementById('boot-fallback')) {
+            showBootError('module script did not mount');
+          }
+        }, 6000);
       }
     </script>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/main.tsx" onerror="showBootError('failed to load /src/main.tsx')"></script>
   </body>
 </html>
