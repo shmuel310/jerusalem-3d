@@ -1,13 +1,6 @@
 /**
- * Headless Geographical & Historical Verification Suite for Second Temple Jerusalem (AD 30-33).
- * Checks:
- *  1. Royal cubit, Middot 2:1 open-margin rank order, Sanctuary & Altar dimensions
- *  2. Surveyed Warren/Ritmeyer irregular quadrilateral platform wall lengths
- *  3. Historical integrity rules (NO pre-70 terracotta Royal Stoa tiles; NO AD 41-44 Third Wall)
- *  4. Real satellite DEM + archaeological bedrock elevation invariants
- *  5. Real WGS-84 geographical distances & topological containment (Golgotha OUTSIDE 2nd Wall,
- *     Pool of Siloam INSIDE 1st Wall)
- *
+ * Headless Geographical, Architectural & Bilingual Content Verification Suite
+ * for Second Temple Jerusalem (AD 30-33).
  * Run with: npm run verify
  */
 import {
@@ -25,6 +18,8 @@ import {
   SITE_GPS,
 } from '../src/core/geo';
 import { getElevationASL } from '../src/core/terrain';
+import { LANDMARKS } from '../src/data/landmarks';
+import { PASSION_STAGES } from '../src/data/routes';
 
 interface Check {
   name: string;
@@ -68,7 +63,7 @@ assertCheck(
   `W=${TEMPLE_MOUNT.westWallLen.toFixed(1)}, E=${TEMPLE_MOUNT.eastWallLen.toFixed(1)}, N=${TEMPLE_MOUNT.northWallLen.toFixed(1)}, S=${TEMPLE_MOUNT.southWallLen.toFixed(1)}`,
 );
 
-// 4. Temple Sanctuary 100x100 cubits & Altar 32x32x15 cubits
+// 4. Temple Sanctuary & Altar dimensions
 assertCheck(
   'Sanctuary facade = 52.5 x 52.5 m (100 cubits)',
   Math.abs(SANCTUARY.facadeWidth - 52.5) < 1e-4 && Math.abs(SANCTUARY.facadeHeight - 52.5) < 1e-4,
@@ -79,15 +74,13 @@ assertCheck(
   Math.abs(SANCTUARY.altarSize - 16.8) < 1e-4 && Math.abs(SANCTUARY.altarHeight - 7.875) < 1e-4,
   `${SANCTUARY.altarSize}m x ${SANCTUARY.altarHeight}m`,
 );
-
-// 5. Shushan Gate axial alignment within 0.6 m of Sanctuary E-W axis
 assertCheck(
   'Shushan Gate aligned within 0.6 m of Sanctuary axis',
   SANCTUARY.shushanGateAxisOffsetM <= 0.6,
   `offset=${SANCTUARY.shushanGateAxisOffsetM} m`,
 );
 
-// 6. Historical Integrity Rules (Ritmeyer p. 69; Notley pp. 33, 89)
+// 5. Historical Integrity Rules (Ritmeyer p. 69; Notley pp. 33, 89)
 assertCheck(
   'Royal Stoa uses flat/metal roof (NO pre-70 terracotta tiles)',
   TEMPLE_MOUNT.royalStoaRoofType === 'flat-metal-plated',
@@ -99,7 +92,7 @@ assertCheck(
   `hasThirdWallInAD30=${TEMPLE_MOUNT.hasThirdWallInAD30}`,
 );
 
-// 7. Antonia & Herod Towers rank orders
+// 6. Antonia & Herod Towers rank orders
 assertCheck(
   'Antonia SE watchtower (70 cubits) > standard towers (50 cubits)',
   ANTONIA.towerHeightSE > ANTONIA.towerHeightStandard,
@@ -112,7 +105,7 @@ assertCheck(
   `Phasael=${HEROD_TOWERS.phasael.h}m, Hippicus=${HEROD_TOWERS.hippicus.h}m, Mariamme=${HEROD_TOWERS.mariamme.h}m`,
 );
 
-// 8. Real Satellite DEM + Archaeological Bedrock Elevation Invariants
+// 7. Real Satellite DEM + Archaeological Bedrock Elevation Invariants
 const moriahElev = getElevationASL(0, 0);
 const [whX, whZ] = latLonToXZ(31.7745, 35.2298);
 const westernHillElev = getElevationASL(whX, whZ);
@@ -137,7 +130,7 @@ assertCheck(
   `Olives=${olivesElev.toFixed(1)}m, WesternHill=${westernHillElev.toFixed(1)}m, Moriah=${moriahElev.toFixed(1)}m, Kidron=${kidronElev.toFixed(1)}m, Siloam=${siloamElev.toFixed(1)}m`,
 );
 
-// 9. Real WGS-84 Geographical Distances & Topological Wall Containment
+// 8. Real WGS-84 Geographical Distances & Topological Wall Containment
 const [golX, golZ] = latLonToXZ(SITE_GPS.golgotha[0], SITE_GPS.golgotha[1]);
 const distMoriahToGolgotha = Math.hypot(golX, golZ);
 assertCheck(
@@ -146,21 +139,33 @@ assertCheck(
   `dist=${distMoriahToGolgotha.toFixed(1)} m`,
 );
 
-// Verify Golgotha lies strictly WEST (outside) of the Second Wall at Golgotha's latitude
 const secondWallPts = SECOND_WALL_GPS.map(([la, lo]) => latLonToXZ(la, lo));
-const segNearGol = secondWallPts[1]; // (31.77815, 35.23085) near Golgotha's latitude
+const segNearGol = secondWallPts[1];
 assertCheck(
   'Golgotha lies strictly OUTSIDE (west of) the AD 30-33 Second Wall',
   golX < segNearGol[0] - 40,
   `Golgotha X=${golX.toFixed(1)}m < SecondWall X=${segNearGol[0].toFixed(1)}m`,
 );
 
-// Verify Pool of Siloam lies strictly NORTH (inside) of the First Wall southern loop
 const firstWallSouthLimitZ = Math.max(...FIRST_WALL_SOUTH_GPS.map(([la, lo]) => latLonToXZ(la, lo)[1]));
 assertCheck(
   'Pool of Siloam lies strictly INSIDE (north of) the First Wall southern loop',
   silZ < firstWallSouthLimitZ - 20,
   `Siloam Z=${silZ.toFixed(1)}m < FirstWallSouth Z=${firstWallSouthLimitZ.toFixed(1)}m`,
+);
+
+// 9. Phase 2-4 Bilingual Data Completeness (14 Landmarks + 7 Passion Stages)
+const allBilingualValid =
+  LANDMARKS.length >= 14 &&
+  LANDMARKS.every(
+    (l) => l.name.en && l.name['zh-Hant'] && l.summary.en && l.summary['zh-Hant'] && l.scripture.en,
+  ) &&
+  PASSION_STAGES.length === 7 &&
+  PASSION_STAGES.every((s) => s.title.en && s.title['zh-Hant'] && s.detail.en && s.detail['zh-Hant']);
+assertCheck(
+  'Bilingual dataset complete (14+ landmarks, 7 Last Day stages, EN & zh-Hant)',
+  allBilingualValid,
+  `landmarks=${LANDMARKS.length}, stages=${PASSION_STAGES.length}`,
 );
 
 let failed = 0;
@@ -174,4 +179,4 @@ if (failed > 0) {
   console.error(`\nVerification failed: ${failed} of ${checks.length} checks failed.`);
   process.exit(1);
 }
-console.log(`\nAll ${checks.length} geographical & historical verification checks passed.`);
+console.log(`\nAll ${checks.length} geographical, historical & bilingual checks passed.`);

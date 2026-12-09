@@ -22,7 +22,8 @@ const toWorld = (pt: readonly [number, number]): [number, number] => [
 /**
  * Pure Three.js builder for Herod's Temple Mount platform using the exact surveyed
  * irregular quadrilateral (W 485 m, E 460.25 m, N 315.0 m, S 280.0 m),
- * 8 Herodian gates, Royal Stoa (flat/metal-plated roof - NO pre-70 terracotta tiles),
+ * 8 Herodian gates, Robinson's Arch 7-arch stepped street, Herodian Western Street & shops,
+ * Southern ritual baths (mikva'ot), Royal Stoa (flat/metal-plated roof - NO pre-70 terracotta tiles),
  * double porticoes, Antonia Fortress, Strouthion Pool, and Pool of Israel.
  */
 export function buildTempleMountGroup(
@@ -33,7 +34,7 @@ export function buildTempleMountGroup(
   group.name = 'TempleMountComplex';
 
   const platformTopY = TEMPLE_MOUNT.esplanadeY;
-  const platformBottomY = -68; // Extends deep into Kidron & Tyropoeon bedrock
+  const platformBottomY = -68;
   const platformH = platformTopY - platformBottomY;
 
   const nw = toWorld(PLAT_LOCAL.NW);
@@ -206,8 +207,8 @@ export function buildTempleMountGroup(
   addPortico('WesternPortico', [sw[0] + 1, sw[1] - 40], [nw[0] + 1, nw[1] + 2], 1, 0);
   addPortico('NorthernPortico', [nw[0] + 2, nw[1] + 1], [ne[0] - 2, ne[1] + 1], 0, 1);
 
-  // 4. Surveyed Herodian Gates & Bridges
-  // Southern 30-step monumental stairway to Double Gate (Mazar excavations)
+  // 4. Surveyed Herodian Gates, Southern Stairs + Mikva'ot, Robinson's 7-Arch Stairway & Western Street
+  // Southern 30-step monumental stairway to Double Gate (Mazar excavations) + Triple Gate ramp
   const stairs = new THREE.Mesh(new THREE.BoxGeometry(65.5, 9, 26), mats.dressedLimestone);
   stairs.position.set(stoaCenterX - 30, platformTopY - 11.5, sw[1] + 14);
   stairs.rotation.x = 0.24;
@@ -216,7 +217,43 @@ export function buildTempleMountGroup(
   stairs.name = 'SouthernMonumentalStairs';
   group.add(stairs);
 
-  // Robinson's Arch pier (12 m north of SW corner)
+  // Double Gate & Triple Gate portals on Southern Wall
+  for (const gx of [stoaCenterX - 30, stoaCenterX + 68]) {
+    const portal = new THREE.Mesh(new THREE.BoxGeometry(14, 11, 4), mats.corinthianBronze);
+    portal.position.set(gx, platformTopY - 12, sw[1] + 0.5);
+    group.add(portal);
+  }
+  const tripleRamp = new THREE.Mesh(new THREE.BoxGeometry(24, 7, 32), mats.dressedLimestone);
+  tripleRamp.position.set(stoaCenterX + 68, platformTopY - 13.5, sw[1] + 18);
+  tripleRamp.rotation.x = 0.22;
+  group.add(tripleRamp);
+
+  // Southern Ritual Baths (Mikva'ot) excavated below the Southern Steps
+  for (const mx of [stoaCenterX - 78, stoaCenterX - 62, stoaCenterX + 18]) {
+    const my = getTerrainY(mx, sw[1] + 34);
+    const mikveh = new THREE.Mesh(new THREE.BoxGeometry(10, 1.5, 10), mats.waterPool);
+    mikveh.position.set(mx, my + 0.8, sw[1] + 34);
+    group.add(mikveh);
+  }
+
+  // Herodian Western Wall Street & Shops (running along base of Western Wall)
+  const streetX = sw[0] - 11;
+  const streetY = getTerrainY(streetX, 60);
+  const westernStreet = new THREE.Mesh(new THREE.BoxGeometry(16, 1.6, 360), mats.esplanadePaving);
+  westernStreet.position.set(streetX, streetY + 1.0, 65);
+  westernStreet.receiveShadow = true;
+  westernStreet.name = 'HerodianWesternStreet';
+  group.add(westernStreet);
+
+  // Vaulted shops along Western Wall base
+  for (let sz = -70; sz <= 170; sz += 24) {
+    const shop = new THREE.Mesh(new THREE.BoxGeometry(7, 6.5, 16), mats.dressedLimestone);
+    shop.position.set(sw[0] - 3.5, streetY + 4.2, sz);
+    shop.castShadow = true;
+    group.add(shop);
+  }
+
+  // Robinson's Arch Great Pier + 7 Descending Arches along the Western Wall (Ritmeyer p. 46)
   const robPier = new THREE.Mesh(new THREE.BoxGeometry(15, 24, 18), mats.ashlarWall);
   robPier.position.set(sw[0] - 22, platformTopY - 12, sw[1] - 18);
   robPier.castShadow = true;
@@ -225,15 +262,30 @@ export function buildTempleMountGroup(
   robBridge.position.set(sw[0] - 10, platformTopY - 1.5, sw[1] - 18);
   group.add(robBridge);
 
-  // Wilson's Arch Causeway Bridge (connecting Upper City to Western Wall)
-  const [wilX, wilZ] = latLonToXZ(SITE_GPS.wilsonsArch[0], SITE_GPS.wilsonsArch[1]);
+  for (let a = 1; a <= 7; a++) {
+    const az = sw[1] - 18 + a * 11.5;
+    const ah = Math.max(4, 21 - a * 2.4);
+    const archPier = new THREE.Mesh(new THREE.BoxGeometry(11, ah, 8.5), mats.ashlarWall);
+    archPier.position.set(sw[0] - 22, platformTopY - 24 + ah / 2, az);
+    archPier.castShadow = true;
+    group.add(archPier);
+  }
+
+  // Barclay's Gate & Warren's Gate portals on Western Wall
+  for (const wz of [125, -55]) {
+    const wGate = new THREE.Mesh(new THREE.BoxGeometry(3.5, 9, 9), mats.corinthianBronze);
+    wGate.position.set(sw[0] - 0.5, streetY + 5.5, wz);
+    group.add(wGate);
+  }
+
+  // Wilson's Arch Causeway Bridge (connecting Upper City / Xystos to Western Wall)
+  const [, wilZ] = latLonToXZ(SITE_GPS.wilsonsArch[0], SITE_GPS.wilsonsArch[1]);
   const wilsonBridge = new THREE.Mesh(new THREE.BoxGeometry(92, 4.5, 14), mats.ashlarWall);
   wilsonBridge.position.set(sw[0] - 46, platformTopY - 2.5, wilZ);
   wilsonBridge.castShadow = true;
   wilsonBridge.receiveShadow = true;
   wilsonBridge.name = 'WilsonsArchBridge';
   group.add(wilsonBridge);
-  void wilX;
 
   // Shushan Gate (Eastern Wall, aligned with Sanctuary E-W axis) & Red Heifer Causeway
   const eastMidX = (ne[0] + se[0]) / 2;

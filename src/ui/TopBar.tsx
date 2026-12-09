@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Check,
   Compass,
   Eye,
   Grid,
@@ -7,6 +8,7 @@ import {
   Layers,
   Map,
   Scissors,
+  Share2,
   Sun,
 } from 'lucide-react';
 import { CameraPresetId, EraFilter, useAppStore } from '../store/useAppStore';
@@ -34,6 +36,7 @@ export const TopBar: React.FC = () => {
     setLang,
     era,
     setEra,
+    activeStage,
     showCutaway,
     toggleCutaway,
     showRoofs,
@@ -49,7 +52,20 @@ export const TopBar: React.FC = () => {
     flyToPreset,
   } = useAppStore();
 
+  const [copied, setCopied] = useState(false);
   const isZh = lang === 'zh-Hant';
+
+  const copyShareUrl = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', lang);
+    url.searchParams.set('era', era);
+    url.searchParams.set('stage', String(activeStage + 1));
+    if (showCutaway) url.searchParams.set('cutaway', '1');
+    else url.searchParams.delete('cutaway');
+    navigator.clipboard?.writeText(url.toString());
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3">
@@ -82,7 +98,7 @@ export const TopBar: React.FC = () => {
         </div>
       </div>
 
-      {/* Camera Presets, Inspection Toggles, Sun Slider & Bilingual Switch */}
+      {/* Camera Presets, Inspection Toggles, Sun Slider, Share & Bilingual Switch */}
       <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border border-limestone-300/20 bg-limestone-900/85 px-2.5 py-2 shadow-xl backdrop-blur-md">
         <div className="flex items-center gap-1 border-r border-limestone-300/20 pr-2">
           <Compass className="h-3.5 w-3.5 text-gold-400" />
@@ -179,8 +195,17 @@ export const TopBar: React.FC = () => {
 
         <button
           type="button"
+          onClick={copyShareUrl}
+          title={isZh ? '複製分享連結' : 'Copy Share Link'}
+          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-limestone-200 hover:bg-limestone-700/50"
+        >
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setLang(isZh ? 'en' : 'zh-Hant')}
-          className="ml-1 flex items-center gap-1 rounded-lg border border-gold-400/50 bg-gold-400/15 px-2.5 py-1 text-xs font-semibold text-gold-400 hover:bg-gold-400/25"
+          className="ml-0.5 flex items-center gap-1 rounded-lg border border-gold-400/50 bg-gold-400/15 px-2.5 py-1 text-xs font-semibold text-gold-400 hover:bg-gold-400/25"
         >
           <Languages className="h-3.5 w-3.5" />
           <span>{isZh ? 'EN' : '繁中'}</span>

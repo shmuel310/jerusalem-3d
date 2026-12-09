@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROYAL_CUBIT, SANCTUARY, TEMPLE_MOUNT } from '../core/constants';
+import { SANCTUARY, TEMPLE_MOUNT } from '../core/constants';
 import { MuseumMaterialSet } from '../core/materials';
 
 export interface SanctuaryBuildOptions {
@@ -9,7 +9,9 @@ export interface SanctuaryBuildOptions {
 /**
  * Pure Three.js builder for Herod's Temple Sanctuary & Inner Sacred Precinct
  * grounded in Ritmeyer (pp. 26-30, 122-125) and Mishnah Middot 1:1-5:4.
- * Oriented facing East (+X) with Ritmeyer's 4.2-degree skew relative to the Herodian platform.
+ * Oriented facing East (+X) with Ritmeyer's 4.223-degree skew over es-Sakhra (0, 0).
+ * Includes full cutaway interior: Foundation Stone (es-Sakhra), Veil, Menorah,
+ * Table of Showbread, Altar of Incense, Laver, and Place of Slaughtering.
  */
 export function buildSanctuaryGroup(
   mats: MuseumMaterialSet,
@@ -17,15 +19,29 @@ export function buildSanctuaryGroup(
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'HerodsTempleSanctuary';
-  group.position.set(-12, TEMPLE_MOUNT.esplanadeY + 0.1, 0);
+  group.position.set(0, TEMPLE_MOUNT.esplanadeY + 0.1, 0);
   group.rotation.y = TEMPLE_MOUNT.sacredSquareSkewRad;
 
-  // 1. Soreg (stone balustrade warning Gentiles) & Hel Terrace
+  // 1. Soreg (stone balustrade warning Gentiles) & 12-step Hel Terrace
+  const soregN = new THREE.Mesh(
+    new THREE.BoxGeometry(SANCTUARY.innerCourtLength + 115, 1.8, 1.2),
+    mats.dressedLimestone,
+  );
+  soregN.position.set(42, 0.9, -(SANCTUARY.innerCourtWidth / 2 + 22));
+  const soregS = soregN.clone();
+  soregS.position.z = SANCTUARY.innerCourtWidth / 2 + 22;
+  const soregE = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 1.8, SANCTUARY.innerCourtWidth + 44),
+    mats.dressedLimestone,
+  );
+  soregE.position.set(42 + (SANCTUARY.innerCourtLength + 115) / 2, 0.9, 0);
+  group.add(soregN, soregS, soregE);
+
   const chelBase = new THREE.Mesh(
     new THREE.BoxGeometry(SANCTUARY.innerCourtLength + 92, 3.2, SANCTUARY.innerCourtWidth + 28),
     mats.dressedLimestone,
   );
-  chelBase.position.set(18, 1.6, 0);
+  chelBase.position.set(42, 1.6, 0);
   chelBase.receiveShadow = true;
   chelBase.name = 'HelTerrace';
   group.add(chelBase);
@@ -45,17 +61,15 @@ export function buildSanctuaryGroup(
     group.add(m);
   };
 
-  // North, South, West, East outer walls of the Inner Courts
-  addWall(totalLen, wallH, wallT, 14, courtY + wallH / 2, -courtW / 2);
-  addWall(totalLen, wallH, wallT, 14, courtY + wallH / 2, courtW / 2);
-  addWall(wallT, wallH, courtW, 14 - totalLen / 2, courtY + wallH / 2, 0);
-  addWall(wallT, wallH, courtW, 14 + totalLen / 2, courtY + wallH / 2, 0);
+  addWall(totalLen, wallH, wallT, 38, courtY + wallH / 2, -courtW / 2);
+  addWall(totalLen, wallH, wallT, 38, courtY + wallH / 2, courtW / 2);
+  addWall(wallT, wallH, courtW, 38 - totalLen / 2, courtY + wallH / 2, 0);
+  addWall(wallT, wallH, courtW, 38 + totalLen / 2, courtY + wallH / 2, 0);
 
   // Dividing wall between Court of the Women (East) and Court of Israel/Priests (West) + Nicanor Gate
-  const nicanorX = 14 + totalLen / 2 - SANCTUARY.courtOfWomenSize;
+  const nicanorX = 38 + totalLen / 2 - SANCTUARY.courtOfWomenSize;
   addWall(wallT, wallH + 2, courtW, nicanorX, courtY + (wallH + 2) / 2, 0);
 
-  // Bronze Nicanor Gate portal & 15 semicircular steps (Ritmeyer p. 135)
   const nicanorGate = new THREE.Mesh(
     new THREE.BoxGeometry(4.5, 13.5, 11.5),
     mats.corinthianBronze,
@@ -92,7 +106,7 @@ export function buildSanctuaryGroup(
     }
   }
 
-  // 2. Altar of Burnt Sacrifice (32 x 32 x 15 royal cubits = 16.8 x 16.8 x 7.875 m) + South Ramp
+  // 2. Altar of Burnt Sacrifice (32x32x15 royal cubits) + South Ramp + Laver + Slaughtering Floor
   const altarX = nicanorX - 24;
   const altar = new THREE.Mesh(
     new THREE.BoxGeometry(SANCTUARY.altarSize, SANCTUARY.altarHeight, SANCTUARY.altarSize),
@@ -104,19 +118,28 @@ export function buildSanctuaryGroup(
   altar.name = 'AltarOfBurntSacrifice';
   group.add(altar);
 
-  const ramp = new THREE.Mesh(
-    new THREE.BoxGeometry(8.4, 5.0, 16.8),
-    mats.dressedLimestone,
-  );
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.4, 5.0, 16.8), mats.dressedLimestone);
   ramp.position.set(altarX, courtY + 4.2, SANCTUARY.altarSize / 2 + 7.5);
   ramp.rotation.x = 0.34;
   group.add(ramp);
 
-  // 3. Herod's Temple Sanctuary (100 x 100 cubit gilded facade + narrower 70-cubit lion-shaped body)
-  const sancX = altarX - 36;
-  const sancBaseY = courtY + SANCTUARY.foundationHeight; // 6 cubits above inner court
+  // Bronze Laver (between Porch and Altar, SW)
+  const laver = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.4, 3.2, 12), mats.corinthianBronze);
+  laver.position.set(altarX - 13, courtY + 1.6, 11);
+  laver.name = 'BronzeLaver';
+  group.add(laver);
 
-  // Foundation plinth
+  // Place of Slaughtering (north of Altar: marble tables & pillars)
+  for (let i = 0; i < 4; i++) {
+    const table = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 2.5), mats.marbleWhite);
+    table.position.set(altarX - 6 + i * 5, courtY + 0.7, -18);
+    group.add(table);
+  }
+
+  // 3. Herod's Temple Sanctuary centered over es-Sakhra (0, 0)
+  const sancX = altarX - 36;
+  const sancBaseY = courtY + SANCTUARY.foundationHeight;
+
   const plinth = new THREE.Mesh(
     new THREE.BoxGeometry(SANCTUARY.bodyLength + 8, SANCTUARY.foundationHeight + 2.5, SANCTUARY.facadeWidth + 4),
     mats.marbleWhite,
@@ -125,7 +148,6 @@ export function buildSanctuaryGroup(
   plinth.receiveShadow = true;
   group.add(plinth);
 
-  // Monumental 100 x 100 cubit Porch Facade (52.5 m wide x 52.5 m tall)
   const facadeDepth = 11.5;
   const facadeX = sancX + SANCTUARY.bodyLength / 2 - facadeDepth / 2;
   const facade = new THREE.Mesh(
@@ -138,7 +160,6 @@ export function buildSanctuaryGroup(
   facade.name = 'SanctuaryFacade';
   group.add(facade);
 
-  // Gilded front paneling & cornice (Josephus War 5.207-222)
   const goldFront = new THREE.Mesh(
     new THREE.BoxGeometry(0.9, SANCTUARY.facadeHeight - 4, SANCTUARY.facadeWidth - 4),
     mats.gildedGold,
@@ -146,7 +167,7 @@ export function buildSanctuaryGroup(
   goldFront.position.set(facadeX + facadeDepth / 2 + 0.3, sancBaseY + SANCTUARY.facadeHeight / 2, 0);
   group.add(goldFront);
 
-  // 4 Whitewashed Corinthian Columns on the Sanctuary Front (Ritmeyer p. 122)
+  // 4 Whitewashed Corinthian Columns on the Sanctuary Front
   for (const cz of [-20, -10.5, 10.5, 20]) {
     const col = new THREE.Mesh(
       new THREE.CylinderGeometry(1.3, 1.45, SANCTUARY.facadeHeight - 6, 12),
@@ -157,15 +178,16 @@ export function buildSanctuaryGroup(
     group.add(col);
   }
 
-  // Open Porch doorway recess (20 x 40 cubits)
-  const doorway = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4, 21, 10.5),
-    mats.sanctuaryInterior,
-  );
+  const doorway = new THREE.Mesh(new THREE.BoxGeometry(2.4, 21, 10.5), mats.sanctuaryInterior);
   doorway.position.set(facadeX + facadeDepth / 2 + 0.5, sancBaseY + 10.5, 0);
   group.add(doorway);
 
-  // Golden cornice & spikes along parapet (Ritmeyer p. 122: 1.5 m parapet + 0.5 m golden spikes)
+  // Golden Vine over the Porch entrance (John 15:1; Ritmeyer p. 122)
+  const goldenVine = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.45, 8, 16, Math.PI), mats.gildedGold);
+  goldenVine.position.set(facadeX + facadeDepth / 2 + 1.0, sancBaseY + 21.5, 0);
+  goldenVine.rotation.y = Math.PI / 2;
+  group.add(goldenVine);
+
   const goldenCrown = new THREE.Mesh(
     new THREE.BoxGeometry(facadeDepth + 1.2, 2.0, SANCTUARY.facadeWidth + 1.2),
     mats.gildedGold,
@@ -173,7 +195,7 @@ export function buildSanctuaryGroup(
   goldenCrown.position.set(facadeX, sancBaseY + SANCTUARY.facadeHeight + 1.0, 0);
   group.add(goldenCrown);
 
-  // Narrower rear Sanctuary ("like a lion": 70 cubits = 36.75 m wide, 38 side cells)
+  // Narrower rear Sanctuary ("like a lion": 70 cubits wide)
   const bodyLen = SANCTUARY.bodyLength - facadeDepth;
   const bodyX = sancX - facadeDepth / 2;
   const lowerBody = new THREE.Mesh(
@@ -185,7 +207,6 @@ export function buildSanctuaryGroup(
   lowerBody.receiveShadow = true;
   group.add(lowerBody);
 
-  // Upper Sanctuary story (30 cubits = 15.75 m wide)
   const upperBody = new THREE.Mesh(
     new THREE.BoxGeometry(bodyLen - 2, opts.showRoofs ? 20.5 : 17.5, SANCTUARY.upperWidth),
     mats.marbleWhite,
@@ -194,15 +215,15 @@ export function buildSanctuaryGroup(
   upperBody.castShadow = true;
   group.add(upperBody);
 
-  // Interior Holy Place & Holy of Holies visible when Sanctuary Cutaway (X) is active
+  // 4. Cutaway Interior (Holy Place, Veil, Empty Holy of Holies + Foundation Stone es-Sakhra)
   const interiorChamber = new THREE.Mesh(
-    new THREE.BoxGeometry(30, 21, 10.5),
+    new THREE.BoxGeometry(32, 21, 10.5),
     mats.sanctuaryInterior,
   );
   interiorChamber.position.set(bodyX + 2, sancBaseY + 11.5, 0);
   group.add(interiorChamber);
 
-  // Veil / Parochet dividing Holy Place (20x40 cubits) and empty Holy of Holies (20x20 cubits)
+  // Double Veil (Parochet) dividing Holy Place (20x40c) from Holy of Holies (20x20c)
   const veil = new THREE.Mesh(
     new THREE.BoxGeometry(0.6, 20.5, 10.2),
     new THREE.MeshStandardMaterial({ color: '#4a2e68', roughness: 0.8 }),
@@ -210,16 +231,24 @@ export function buildSanctuaryGroup(
   veil.position.set(bodyX - 2.5, sancBaseY + 11.2, 0);
   group.add(veil);
 
-  // Menorah & Altar of Incense silhouettes in Holy Place (visible in cutaway)
-  const menorah = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.3, 0.7, 2.2, 8),
-    mats.gildedGold,
+  // Exposed Foundation Stone (es-Sakhra: 13 x 17 m, rising 2.75 m inside empty Holy of Holies)
+  const foundationStone = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(4.5, 1),
+    mats.quarryStone,
   );
-  menorah.position.set(bodyX + 6, sancBaseY + 2.1, 3.2);
-  group.add(menorah);
+  foundationStone.scale.set(1.4, 0.55, 1.8);
+  foundationStone.position.set(bodyX - 9, sancBaseY + 1.5, 0);
+  foundationStone.name = 'FoundationStoneEsSakhra';
+  group.add(foundationStone);
 
-  // Check unused import safeguard
-  void ROYAL_CUBIT;
+  // Golden Menorah (South), Table of Showbread (North), Altar of Incense (Center)
+  const menorah = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 2.2, 8), mats.gildedGold);
+  menorah.position.set(bodyX + 6, sancBaseY + 2.1, 3.2);
+  const showbread = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 0.9), mats.gildedGold);
+  showbread.position.set(bodyX + 6, sancBaseY + 1.65, -3.2);
+  const incenseAltar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 1.0), mats.gildedGold);
+  incenseAltar.position.set(bodyX + 1.5, sancBaseY + 1.8, 0);
+  group.add(menorah, showbread, incenseAltar);
 
   return group;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { latLonToXZ, SITE_GPS } from '../core/geo';
 import { MuseumMaterialSet } from '../core/materials';
 import { getTerrainY } from '../core/terrain';
 
@@ -12,9 +13,8 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * InstancedMesh city fabric for Upper City priestly mansions, Lower City terraced houses,
- * and olive/cypress groves on the Mount of Olives (Gethsemane) and Golgotha garden.
- * Keeps total draw calls low (< 60) for smooth 60fps exploration.
+ * GPS-aligned InstancedMesh city fabric for Upper City courtyard mansions,
+ * Lower City terraced houses, and olive/cypress groves on the Mount of Olives & Golgotha garden.
  */
 export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const group = new THREE.Group();
@@ -22,53 +22,59 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const rand = seededRandom(3033);
   const dummy = new THREE.Object3D();
 
-  // 1. Collect valid residential footprints inside First & Second Walls
+  const [herodX, herodZ] = latLonToXZ(SITE_GPS.herodsPalace[0], SITE_GPS.herodsPalace[1]);
+  const [hasX, hasZ] = latLonToXZ(SITE_GPS.hasmoneanPalace[0], SITE_GPS.hasmoneanPalace[1]);
+  const [caiX, caiZ] = latLonToXZ(SITE_GPS.houseOfCaiaphas[0], SITE_GPS.houseOfCaiaphas[1]);
+  const [silX, silZ] = latLonToXZ(SITE_GPS.poolOfSiloam[0], SITE_GPS.poolOfSiloam[1]);
+  const [golX, golZ] = latLonToXZ(SITE_GPS.golgotha[0], SITE_GPS.golgotha[1]);
+  const [gethX, gethZ] = latLonToXZ(SITE_GPS.gethsemane[0], SITE_GPS.gethsemane[1]);
+
   const houses: Array<{ x: number; z: number; w: number; h: number; d: number; rot: number }> = [];
 
-  // Upper City (wealthier courtyard houses, Western Hill)
-  for (let i = 0; i < 165; i++) {
-    const x = -520 + rand() * 340;
-    const z = 70 + rand() * 480;
-    // Avoid Herod's Palace (-555..-430, 50..255), Hasmonean Palace, Caiaphas
-    if (x < -420 && z < 260) continue;
-    if (Math.hypot(x - -280, z - 95) < 55) continue;
-    if (Math.hypot(x - -355, z - 335) < 42) continue;
+  // Upper City (wealthier courtyard houses, Western Hill inside First Wall)
+  for (let i = 0; i < 185; i++) {
+    const x = -640 + rand() * 440;
+    const z = 120 + rand() * 540;
+    if (Math.hypot(x - herodX, z - herodZ) < 120) continue;
+    if (Math.hypot(x - hasX, z - hasZ) < 55) continue;
+    if (Math.hypot(x - caiX, z - caiZ) < 48) continue;
     houses.push({
       x,
       z,
-      w: 14 + rand() * 14,
+      w: 15 + rand() * 15,
       h: 7.5 + rand() * 5.5,
-      d: 14 + rand() * 14,
-      rot: (rand() - 0.5) * 0.25,
+      d: 15 + rand() * 15,
+      rot: (rand() - 0.5) * 0.22,
     });
   }
 
   // Lower City (denser terraced houses along Tyropoeon & City of David)
-  for (let i = 0; i < 210; i++) {
-    const x = -180 + rand() * 270;
-    const z = 265 + rand() * 395;
-    if (Math.hypot(x - -78, z - 650) < 55) continue; // Keep Siloam Pool clear
+  for (let i = 0; i < 230; i++) {
+    const x = -210 + rand() * 290;
+    const z = 275 + rand() * 495;
+    if (Math.hypot(x - silX, z - silZ) < 60) continue;
     houses.push({
       x,
       z,
-      w: 8 + rand() * 9,
+      w: 8.5 + rand() * 9.5,
       h: 5.5 + rand() * 4.5,
-      d: 8 + rand() * 9,
+      d: 8.5 + rand() * 9.5,
       rot: (rand() - 0.5) * 0.35,
     });
   }
 
-  // Northern Market Quarter (inside Second Wall, between First Wall & Antonia)
-  for (let i = 0; i < 85; i++) {
-    const x = -345 + rand() * 175;
-    const z = -195 + rand() * 210;
-    if (z < -0.95 * x - 390) continue; // Stay inside Second Wall line
+  // Northern Market Quarter (strictly inside Second Wall, east of Golgotha)
+  for (let i = 0; i < 95; i++) {
+    const x = -405 + rand() * 225;
+    const z = -195 + rand() * 255;
+    if (Math.hypot(x - golX, z - golZ) < 110) continue;
+    if (z < -0.95 * x - 410) continue;
     houses.push({
       x,
       z,
-      w: 9 + rand() * 9,
+      w: 9.5 + rand() * 9,
       h: 6 + rand() * 4,
-      d: 9 + rand() * 9,
+      d: 9.5 + rand() * 9,
       rot: (rand() - 0.5) * 0.2,
     });
   }
@@ -96,19 +102,17 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   if (houseInst.instanceColor) houseInst.instanceColor.needsUpdate = true;
   group.add(houseInst);
 
-  // 2. Olive Groves on Mount of Olives / Gethsemane & Golgotha Garden
+  // Olive Groves on Mount of Olives / Gethsemane & Golgotha Garden
   const trees: Array<[number, number, number]> = [];
-  // Gethsemane & western slope of Mount of Olives
-  for (let i = 0; i < 160; i++) {
-    const x = 355 + rand() * 420;
-    const z = -420 + rand() * 820;
+  for (let i = 0; i < 180; i++) {
+    const x = gethX - 40 + rand() * 460;
+    const z = gethZ - 360 + rand() * 820;
     trees.push([x, z, 4.0 + rand() * 3.5]);
   }
-  // Small olive garden beside Golgotha quarry (John 19:41)
-  for (let i = 0; i < 24; i++) {
-    const x = -450 + rand() * 90;
-    const z = -220 + rand() * 95;
-    if (Math.hypot(x - -395, z - -165) < 22) continue;
+  for (let i = 0; i < 28; i++) {
+    const x = golX - 55 + rand() * 90;
+    const z = golZ - 55 + rand() * 95;
+    if (Math.hypot(x - golX, z - golZ) < 24) continue;
     trees.push([x, z, 3.2 + rand() * 2.5]);
   }
 

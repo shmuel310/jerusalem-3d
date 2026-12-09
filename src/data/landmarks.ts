@@ -46,8 +46,8 @@ export const LANDMARKS: LandmarkData[] = [
       'zh-Hant': '矗立於摩利亞山頂，以潔白大理石與鎏金飾面建成，門廊設有四根哥林多柱與金葡萄樹。耶穌受死時，隔開聖所與至聖所的幔子從上到下裂為兩半。',
     },
     scholarlyNote: {
-      en: 'Press X to toggle the Sanctuary Cutaway along its E–W axis and inspect the Holy Place, Veil, and empty Holy of Holies.',
-      'zh-Hant': '可按 X 鍵開啟主殿縱向剖面，觀察聖所、幔子與第二聖殿時期無約櫃的至聖所內部結構。',
+      en: 'Press X to toggle the Sanctuary Cutaway along its E–W axis to inspect the Menorah, Table of Showbread, Altar of Incense, Veil, and exposed Foundation Stone (es-Sakhra).',
+      'zh-Hant': '按 X 鍵開啟主殿縱向剖面，可觀察金燈台、陳設餅桌、香壇、幔子，以及至聖所內裸露的磐石（es-Sakhra）。',
     },
   },
   {
@@ -72,8 +72,8 @@ export const LANDMARKS: LandmarkData[] = [
       'zh-Hant': '院內設十三個號角形奉獻箱（銀庫）。耶穌嬰孩時期在此被獻與主，住棚節時在此宣告「我是世界的光」，並於此稱讚獻上兩個小錢的窮寡婦。',
     },
     scholarlyNote: {
-      en: 'Mary’s purification (Luke 2:22–24) took place at the southern side gate of the Nicanor Gate (Ritmeyer Appendix 1, #5–6).',
-      'zh-Hant': '馬利亞行潔淨禮（路 2:22–24）位於尼加諾爾門南側旁門；十二歲耶穌與教師對談則可能在外圍露台（hel）。',
+      en: 'Mary’s purification (Luke 2:22–24) took place at the southern side gate of the Nicanor Gate; 12-year-old Jesus sat among teachers on the hel terrace (Ritmeyer Appendix 1, #5–7).',
+      'zh-Hant': '馬利亞行潔淨禮（路 2:22–24）位於尼加諾爾門南側旁門；十二歲耶穌與教師對談則在外圍露台（hel）（Ritmeyer 附錄一 #5–7）。',
     },
   },
   {
@@ -94,8 +94,8 @@ export const LANDMARKS: LandmarkData[] = [
       'zh-Hant': '南牆長 280 米；四排共 162 根哥林多石柱；平頂或金屬板屋頂（Ritmeyer p. 69；Notley p. 89）',
     },
     summary: {
-      en: 'Herod’s grand civic basilica overlooking the southern approach, used for temple commerce, money-changing, and public gatherings.',
-      'zh-Hant': '希律在聖殿山南端興建的宏偉巴西利卡柱廊，為朝聖者兌換聖殿稅銀與公共集會的中心。',
+      en: 'Herod’s grand civic basilica overlooking the 30-step Southern Stairway and ritual baths (mikva’ot), used for temple commerce, money-changing, and public gatherings.',
+      'zh-Hant': '希律在聖殿山南端興建的宏偉巴西利卡柱廊，俯瞰三十級南側大台階與潔淨池，為兌換聖殿稅銀與公共集會中心。',
     },
     scholarlyNote: {
       en: 'Unlike many popular models, this reconstruction omits red terracotta roof tiles, which Legio X Fretensis introduced only after AD 70 (Notley p. 89).',
@@ -109,6 +109,7 @@ export const LANDMARKS: LandmarkData[] = [
     yOffset: 22,
     eras: ['ministry', 'passion'],
     precision: 'named',
+    plateImage: './plates/gethsemane-kidron-plate.jpg',
     name: { en: "Solomon's Porch (Eastern Portico)", 'zh-Hant': '所羅門廊（東側柱廊）' },
     scripture: {
       en: 'John 10:22–23; Acts 3:11; 5:12',
@@ -123,8 +124,8 @@ export const LANDMARKS: LandmarkData[] = [
       'zh-Hant': '位於聖殿山東緣的雙排柱廊，修殿節（光明節）冬天時耶穌曾在此行走教導，亦是初期教會門徒聚集之處。',
     },
     scholarlyNote: {
-      en: 'Retains the pre-Herodian eastern retaining wall line overlooking the Kidron Valley.',
-      'zh-Hant': '沿襲前希律時期東牆軸線，俯瞰汲淪溪谷與橄欖山。',
+      en: 'Retains the pre-Herodian eastern retaining wall line overlooking the Kidron Valley and Shushan Gate causeway.',
+      'zh-Hant': '沿襲前希律時期東牆軸線，俯瞰汲淪溪谷與書珊門高架通道。',
     },
   },
   {
@@ -182,11 +183,12 @@ export const LANDMARKS: LandmarkData[] = [
     yOffset: 16,
     eras: ['ministry'],
     precision: 'named',
-    name: { en: 'Pool of Siloam', 'zh-Hant': '西羅亞池' },
+    plateImage: './plates/siloam-pilgrim-street-plate.jpg',
+    name: { en: 'Pool of Siloam & Pilgrim Street', 'zh-Hant': '西羅亞池與朝聖階梯大道' },
     scripture: { en: 'John 9:1–11; Luke 13:4', 'zh-Hant': '約 9:1–11；路 13:4' },
     dimensions: {
-      en: '68.6 m (225 ft) stepped limestone basin (~644 m ASL) at the southern foot of the Tyropoeon Valley (Notley p. 71)',
-      'zh-Hant': '長 68.6 米（225 呎）的階梯式石灰岩水池（海拔約 644 米），位於中央谷南端（Notley p. 71）',
+      en: '68.6 m (225 ft) stepped limestone basin (~644 m ASL) feeding the stepped Tyropoeon Street north to Robinson’s Arch',
+      'zh-Hant': '長 68.6 米的階梯式石灰岩水池（海拔約 644 米），沿中央谷朝聖大道北上通往羅賓遜拱門',
     },
     summary: {
       en: 'Fed by Hezekiah’s Tunnel inside the First Wall at the start of the pilgrim ascent street; here Jesus sent the man born blind to wash.',
@@ -198,12 +200,38 @@ export const LANDMARKS: LandmarkData[] = [
     },
   },
   {
+    id: 'last-supper-upper-room',
+    gps: [31.7736, 35.2299],
+    position: latLonToXZ(31.7736, 35.2299),
+    yOffset: 20,
+    eras: ['passion'],
+    precision: 'architectural',
+    name: { en: 'Upper Room (Last Supper)', 'zh-Hant': '馬可樓／最後晚餐樓房（上城）' },
+    scripture: {
+      en: 'Mark 14:12–26; Luke 22:7–23; John 13–17',
+      'zh-Hant': '可 14:12–26；路 22:7–23；約 13–17',
+    },
+    dimensions: {
+      en: 'Upper City residential courtyard house inside the First Wall (Notley pp. 46–54)',
+      'zh-Hant': '位於第一道城牆內上城住宅區之二層樓房（Notley pp. 46–54）',
+    },
+    summary: {
+      en: 'Where Jesus celebrated the Passover meal with the Twelve, instituted the New Covenant cup, washed the disciples’ feet, and departed across the Kidron to Gethsemane.',
+      'zh-Hant': '耶穌與十二門徒守逾越節晚餐、設立新約聖餐、為門徒洗腳之處，餐後隨即出城過汲淪溪往客西馬尼園。',
+    },
+    scholarlyNote: {
+      en: 'Notley (pp. 46–54) refutes the "Essene Quarter on Mount Zion" hypothesis and places the Last Supper within standard Upper City housing.',
+      'zh-Hant': 'Notley（pp. 46–54）駁斥「錫安山愛色尼區」假說，將最後晚餐置於上城一般猶太住宅區內。',
+    },
+  },
+  {
     id: 'gethsemane',
     gps: SITE_GPS.gethsemane,
     position: latLonToXZ(SITE_GPS.gethsemane[0], SITE_GPS.gethsemane[1]),
     yOffset: 24,
     eras: ['passion', 'lastday'],
     precision: 'named',
+    plateImage: './plates/gethsemane-kidron-plate.jpg',
     name: { en: 'Gethsemane (Mount of Olives)', 'zh-Hant': '客西馬尼園（橄欖山麓）' },
     scripture: {
       en: 'Matt 26:36–56; Mark 14:32–52; Luke 22:39–53; John 18:1–12',
