@@ -3,13 +3,14 @@ import * as THREE from 'three';
 export interface MuseumMaterialSet {
   ashlarWall: THREE.MeshStandardMaterial;
   dressedLimestone: THREE.MeshStandardMaterial;
+  wornStepStone: THREE.MeshStandardMaterial;
   marbleWhite: THREE.MeshPhysicalMaterial;
   gildedGold: THREE.MeshPhysicalMaterial;
   corinthianBronze: THREE.MeshStandardMaterial;
   metalRoof: THREE.MeshStandardMaterial;
   plasterHouse: THREE.MeshStandardMaterial;
   parthianBrick: THREE.MeshStandardMaterial;
-  esplanadePaving: THREE.MeshStandardMaterial;
+  esplanadePaving: THREE.MeshPhysicalMaterial;
   bedrockTerrain: THREE.MeshStandardMaterial;
   waterPool: THREE.MeshPhysicalMaterial;
   waterNormalMap: THREE.Texture | null;
@@ -27,6 +28,10 @@ export interface MuseumMaterialSet {
   emberGlow: THREE.MeshStandardMaterial;
   linenAwning: THREE.MeshStandardMaterial;
   pilgrimRobe: THREE.MeshStandardMaterial;
+  terracottaJar: THREE.MeshStandardMaterial;
+  woolAnimal: THREE.MeshStandardMaterial;
+  donkeyCoat: THREE.MeshStandardMaterial;
+  skinTone: THREE.MeshStandardMaterial;
 }
 
 interface PBRTriplet {
@@ -92,10 +97,116 @@ function load4KPBRTriplet(
   };
 }
 
+/** Loads CC0 scanned 1K PBR triplets downloaded from Poly Haven (public/textures/cc0/). */
+function loadCC0PBRTriplet(
+  assetId: string,
+  repeatX: number,
+  repeatY: number,
+  anisotropy: number,
+): PBRTriplet {
+  const base = `${getTextureBaseUrl()}cc0/`;
+  return {
+    map: loadCachedTexture(`${base}${assetId}_diff_1k.jpg`, repeatX, repeatY, true, anisotropy),
+    normalMap: loadCachedTexture(
+      `${base}${assetId}_nor_gl_1k.jpg`,
+      repeatX,
+      repeatY,
+      false,
+      anisotropy,
+    ),
+    roughnessMap: loadCachedTexture(
+      `${base}${assetId}_rough_1k.jpg`,
+      repeatX,
+      repeatY,
+      false,
+      anisotropy,
+    ),
+  };
+}
+
 /**
- * Builds the 4K-ready AAA physical PBR material suite for Second Temple Jerusalem.
- * Uses 28 seamless 4096x4096 Albedo, Normal, Roughness, and animated Water Ripple maps
- * with MeshPhysicalMaterial clearcoat & Fresnel specular on Temple marble, 24k gold, and pools.
+ * Injects world-space dual-octave procedural weathering & macro-variation into a PBR material
+ * so large ashlar walls, courtyard flagstones, and hillsides never visibly tile or repeat.
+ * Works cleanly with both standard meshes and InstancedMesh.
+ */
+function applyAntiTilingVariation(
+  material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
+  opts: { scale?: number; colorStrength?: number; roughStrength?: number; key: string },
+): void {
+  const scale = opts.scale ?? 0.045;
+  const colorStrength = opts.colorStrength ?? 0.14;
+  const roughStrength = opts.roughStrength ?? 0.12;
+
+  material.customProgramCacheKey = () => `anti-tile-v3-${opts.key}`;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vMacroWorldPos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vec4 macroWp = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  macroWp = instanceMatrix * macroWp;
+#endif
+macroWp = modelMatrix * macroWp;
+vMacroWorldPos = macroWp.xyz;`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vMacroWorldPos;
+float macroHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float macroNoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(macroHash(i + vec3(0,0,0)), macroHash(i + vec3(1,0,0)), f.x),
+        mix(macroHash(i + vec3(0,1,0)), macroHash(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(macroHash(i + vec3(0,0,1)), macroHash(i + vec3(1,0,1)), f.x),
+        mix(macroHash(i + vec3(0,1,1)), macroHash(i + vec3(1,1,1)), f.x), f.y),
+    f.z
+  );
+}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  float n1 = macroNoise(vMacroWorldPos * ${scale.toFixed(4)});
+  float n2 = macroNoise(vMacroWorldPos * ${(scale * 2.75).toFixed(4)} + vec3(13.7, 7.3, 29.1));
+  float macroVal = (n1 * 0.65 + n2 * 0.35) - 0.5;
+  vec3 warmShift = mix(vec3(0.95, 0.93, 0.90), vec3(1.06, 1.02, 0.96), n1);
+  diffuseColor.rgb *= warmShift * (1.0 + macroVal * ${colorStrength.toFixed(3)});
+}`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+{
+  float nr = macroNoise(vMacroWorldPos * ${(scale * 1.9).toFixed(4)} + vec3(5.2, 19.4, 3.8)) - 0.5;
+  roughnessFactor = clamp(roughnessFactor + nr * ${roughStrength.toFixed(3)}, 0.12, 0.99);
+}`,
+      );
+  };
+}
+
+/**
+ * Builds the v3.0 Realistic PBR material suite for Second Temple Jerusalem.
+ * Combines real CC0 photogrammetry scans from Poly Haven (sandstone ashlar, dressed limestone,
+ * courtyard stone tiles, Judean rocky soil, weathered cedar wood, woven linen) with world-space
+ * anti-tiling macro-variation shaders, plus 4K specialty maps for marble, 24k gold, bronze,
+ * metal roofing, plaster, and animated water ripples.
  * Strictly avoids red terracotta roof tiles on the Royal Stoa (Ritmeyer p. 69; Notley p. 89).
  */
 export function createMuseumMaterials(
@@ -103,87 +214,199 @@ export function createMuseumMaterials(
   anisotropy = 16,
 ): MuseumMaterialSet {
   const base = getTextureBaseUrl();
-  const ashlar = load4KPBRTriplet('herodian-ashlar-4k', 3, 2, anisotropy);
-  const dressed = load4KPBRTriplet('dressed-limestone-4k', 2.5, 2, anisotropy);
+
+  // CC0 Poly Haven scanned photogrammetry triplets
+  const cc0Ashlar = loadCC0PBRTriplet('sandstone_blocks_05', 3.5, 2.5, anisotropy);
+  const cc0Dressed = loadCC0PBRTriplet('white_sandstone_blocks_02', 2.5, 2.0, anisotropy);
+  const cc0Steps = loadCC0PBRTriplet('white_sandstone_blocks_02', 3.0, 1.5, anisotropy);
+  const cc0Paving = loadCC0PBRTriplet('stone_tiles_02', 2.0, 2.0, anisotropy);
+  const cc0Soil = loadCC0PBRTriplet('rocks_ground_02', 34, 34, anisotropy);
+  const cc0Wood = loadCC0PBRTriplet('weathered_brown_planks', 2, 2, anisotropy);
+  const cc0Fabric = loadCC0PBRTriplet('fabric_pattern_07', 2, 2, anisotropy);
+  const cc0Terrace = loadCC0PBRTriplet('sandstone_blocks_05', 2.2, 1.4, anisotropy);
+
+  // Retained 4K specialty procedural/photographic maps
   const marble = load4KPBRTriplet('temple-marble-4k', 2, 2, anisotropy);
   const gold = load4KPBRTriplet('gilded-gold-4k', 2, 2, anisotropy);
   const bronze = load4KPBRTriplet('corinthian-bronze-4k', 2, 2, anisotropy);
-  const paving = load4KPBRTriplet('esplanade-paving-4k', 1, 1, anisotropy);
   const metalRoofTex = load4KPBRTriplet('metal-roof-4k', 10, 2, anisotropy);
   const plaster = load4KPBRTriplet('plaster-house-4k', 1.5, 1.5, anisotropy);
-  const bedrock = load4KPBRTriplet('bedrock-terrain-4k', 28, 28, anisotropy);
-  const terraceTex = load4KPBRTriplet('herodian-ashlar-4k', 2, 1, anisotropy);
   const waterNormalMap = loadCachedTexture(
     `${base}water-ripple-4k_normal.jpg`,
-    5,
-    5,
+    6,
+    6,
     false,
     anisotropy,
   );
 
+  const ashlarWall = new THREE.MeshStandardMaterial({
+    color: '#e8d7bc',
+    map: cc0Ashlar.map,
+    normalMap: cc0Ashlar.normalMap,
+    normalScale: new THREE.Vector2(1.35, 1.35),
+    roughnessMap: cc0Ashlar.roughnessMap,
+    roughness: 0.88,
+    metalness: 0.02,
+    envMapIntensity: 0.95,
+  });
+  applyAntiTilingVariation(ashlarWall, {
+    key: 'ashlar',
+    scale: 0.032,
+    colorStrength: 0.18,
+    roughStrength: 0.14,
+  });
+
+  const dressedLimestone = new THREE.MeshStandardMaterial({
+    color: '#f2e8d6',
+    map: cc0Dressed.map,
+    normalMap: cc0Dressed.normalMap,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: cc0Dressed.roughnessMap,
+    roughness: 0.82,
+    metalness: 0.02,
+    envMapIntensity: 1.0,
+    clippingPlanes,
+  });
+  applyAntiTilingVariation(dressedLimestone, {
+    key: 'dressed',
+    scale: 0.048,
+    colorStrength: 0.14,
+    roughStrength: 0.12,
+  });
+
+  const wornStepStone = new THREE.MeshStandardMaterial({
+    color: '#eadcc3',
+    map: cc0Steps.map,
+    normalMap: cc0Steps.normalMap,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: cc0Steps.roughnessMap,
+    roughness: 0.64,
+    metalness: 0.03,
+    envMapIntensity: 1.1,
+  });
+  applyAntiTilingVariation(wornStepStone, {
+    key: 'worn-steps',
+    scale: 0.09,
+    colorStrength: 0.16,
+    roughStrength: 0.18,
+  });
+
+  // Sun-polished Herodian inlaid limestone paving with subtle clearcoat glaze for golden-hour reflections
+  const esplanadePaving = new THREE.MeshPhysicalMaterial({
+    color: '#ede0c8',
+    map: cc0Paving.map,
+    normalMap: cc0Paving.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: cc0Paving.roughnessMap,
+    roughness: 0.56,
+    metalness: 0.03,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.42,
+    envMapIntensity: 1.18,
+  });
+  applyAntiTilingVariation(esplanadePaving, {
+    key: 'esplanade',
+    scale: 0.04,
+    colorStrength: 0.16,
+    roughStrength: 0.22,
+  });
+
+  const bedrockTerrain = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: cc0Soil.map,
+    normalMap: cc0Soil.normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: cc0Soil.roughnessMap,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.78,
+  });
+  applyAntiTilingVariation(bedrockTerrain, {
+    key: 'terrain',
+    scale: 0.014,
+    colorStrength: 0.2,
+    roughStrength: 0.14,
+  });
+
+  const plasterHouse = new THREE.MeshStandardMaterial({
+    color: '#eee2cd',
+    map: plaster.map,
+    normalMap: plaster.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: plaster.roughnessMap,
+    roughness: 0.91,
+    metalness: 0.01,
+    envMapIntensity: 0.88,
+  });
+  applyAntiTilingVariation(plasterHouse, {
+    key: 'plaster',
+    scale: 0.055,
+    colorStrength: 0.14,
+    roughStrength: 0.1,
+  });
+
+  const terraceStone = new THREE.MeshStandardMaterial({
+    color: '#dacab0',
+    map: cc0Terrace.map,
+    normalMap: cc0Terrace.normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: cc0Terrace.roughnessMap,
+    roughness: 0.92,
+    metalness: 0.02,
+    envMapIntensity: 0.85,
+  });
+  applyAntiTilingVariation(terraceStone, {
+    key: 'terrace',
+    scale: 0.05,
+    colorStrength: 0.16,
+    roughStrength: 0.12,
+  });
+
   return {
-    ashlarWall: new THREE.MeshStandardMaterial({
-      color: '#efe5d2',
-      map: ashlar.map,
-      normalMap: ashlar.normalMap,
-      normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: ashlar.roughnessMap,
-      roughness: 0.88,
-      metalness: 0.02,
-      envMapIntensity: 0.9,
-    }),
-    dressedLimestone: new THREE.MeshStandardMaterial({
-      color: '#f3ebdc',
-      map: dressed.map,
-      normalMap: dressed.normalMap,
-      normalScale: new THREE.Vector2(0.9, 0.9),
-      roughnessMap: dressed.roughnessMap,
-      roughness: 0.82,
-      metalness: 0.02,
-      envMapIntensity: 0.95,
-      clippingPlanes,
-    }),
+    ashlarWall,
+    dressedLimestone,
+    wornStepStone,
     // Physical cut-stone sheen for Herod's Temple Sanctuary & Corinthian columns
     marbleWhite: new THREE.MeshPhysicalMaterial({
-      color: '#fcf9f3',
+      color: '#fcf8f0',
       map: marble.map,
       normalMap: marble.normalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: marble.roughnessMap,
-      roughness: 0.34,
+      roughness: 0.32,
       metalness: 0.04,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.32,
-      envMapIntensity: 1.15,
+      clearcoat: 0.3,
+      clearcoatRoughness: 0.3,
+      envMapIntensity: 1.25,
       clippingPlanes,
     }),
-    // Radiant sunlit 24k hammered gold leaf calibrated for HDR Bloom & physical sky reflection
+    // Radiant sunlit 24k hammered gold leaf calibrated for HDRI reflections & HDR Bloom
     gildedGold: new THREE.MeshPhysicalMaterial({
       color: '#ffe078',
       emissive: '#6e4c0e',
-      emissiveIntensity: 0.28,
+      emissiveIntensity: 0.24,
       map: gold.map,
       normalMap: gold.normalMap,
       normalScale: new THREE.Vector2(0.65, 0.65),
       roughnessMap: gold.roughnessMap,
-      roughness: 0.22,
-      metalness: 0.82,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: 1.45,
+      roughness: 0.2,
+      metalness: 0.86,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.15,
+      envMapIntensity: 1.55,
       clippingPlanes,
     }),
     corinthianBronze: new THREE.MeshStandardMaterial({
-      color: '#d6a45c',
+      color: '#cfa05c',
       emissive: '#382208',
-      emissiveIntensity: 0.14,
+      emissiveIntensity: 0.12,
       map: bronze.map,
       normalMap: bronze.normalMap,
       normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: bronze.roughnessMap,
-      roughness: 0.32,
-      metalness: 0.72,
-      envMapIntensity: 1.2,
+      roughness: 0.3,
+      metalness: 0.76,
+      envMapIntensity: 1.3,
       clippingPlanes,
     }),
     // Weathered standing-seam lead-copper slate roof for Royal Stoa (NO terracotta tiles before AD 70)
@@ -195,80 +418,53 @@ export function createMuseumMaterials(
       roughnessMap: metalRoofTex.roughnessMap,
       roughness: 0.42,
       metalness: 0.56,
-      envMapIntensity: 1.15,
+      envMapIntensity: 1.2,
     }),
-    plasterHouse: new THREE.MeshStandardMaterial({
-      color: '#eee3cf',
-      map: plaster.map,
-      normalMap: plaster.normalMap,
-      normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: plaster.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.01,
-      envMapIntensity: 0.85,
-    }),
+    plasterHouse,
     // Warm ochre fired/mud-brick plaster for Queen Helena of Adiabene's Parthian-style palaces
     parthianBrick: new THREE.MeshStandardMaterial({
       color: '#cfa374',
       map: plaster.map,
-      normalMap: dressed.normalMap,
+      normalMap: cc0Dressed.normalMap,
       normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: plaster.roughnessMap,
       roughness: 0.9,
       metalness: 0.01,
       envMapIntensity: 0.82,
     }),
-    esplanadePaving: new THREE.MeshStandardMaterial({
-      color: '#efe7d8',
-      map: paving.map,
-      normalMap: paving.normalMap,
-      normalScale: new THREE.Vector2(0.8, 0.8),
-      roughnessMap: paving.roughnessMap,
-      roughness: 0.82,
-      metalness: 0.02,
-      envMapIntensity: 0.9,
-    }),
-    bedrockTerrain: new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      map: bedrock.map,
-      normalMap: bedrock.normalMap,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      roughnessMap: bedrock.roughnessMap,
-      roughness: 0.94,
-      metalness: 0.0,
-      envMapIntensity: 0.75,
-    }),
-    // Animated 4K normal-mapped physical water with Fresnel sky reflections
+    esplanadePaving,
+    bedrockTerrain,
+    // Animated 4K normal-mapped physical water with Fresnel HDRI sky reflections
     waterPool: new THREE.MeshPhysicalMaterial({
-      color: '#1e5f6e',
+      color: '#1b5d6c',
       normalMap: waterNormalMap,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      roughness: 0.07,
-      metalness: 0.14,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      roughness: 0.06,
+      metalness: 0.16,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      clearcoatRoughness: 0.04,
       ior: 1.333,
-      reflectivity: 0.95,
-      envMapIntensity: 1.6,
+      reflectivity: 0.96,
+      envMapIntensity: 1.75,
     }),
     waterNormalMap,
     foliageOlive: new THREE.MeshStandardMaterial({
-      color: '#5a6845',
+      color: '#5c6b47',
+      roughness: 0.88,
+      metalness: 0.0,
+      envMapIntensity: 0.75,
+    }),
+    foliageCypress: new THREE.MeshStandardMaterial({
+      color: '#31452b',
       roughness: 0.9,
       metalness: 0.0,
       envMapIntensity: 0.7,
     }),
-    foliageCypress: new THREE.MeshStandardMaterial({
-      color: '#34472d',
-      roughness: 0.92,
-      metalness: 0.0,
-      envMapIntensity: 0.65,
-    }),
     scrubBush: new THREE.MeshStandardMaterial({
-      color: '#6b7048',
+      color: '#72764c',
       roughness: 0.94,
       metalness: 0.0,
-      envMapIntensity: 0.6,
+      envMapIntensity: 0.65,
     }),
     plinthWood: new THREE.MeshStandardMaterial({
       color: '#241e18',
@@ -276,12 +472,14 @@ export function createMuseumMaterials(
       metalness: 0.08,
     }),
     quarryStone: new THREE.MeshStandardMaterial({
-      color: '#dcd0b8',
-      map: bedrock.map,
-      normalMap: bedrock.normalMap,
-      normalScale: new THREE.Vector2(1.4, 1.4),
+      color: '#d8ccb4',
+      map: cc0Soil.map,
+      normalMap: cc0Soil.normalMap,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: cc0Soil.roughnessMap,
       roughness: 0.94,
       metalness: 0.0,
+      envMapIntensity: 0.8,
     }),
     sanctuaryInterior: new THREE.MeshStandardMaterial({
       color: '#e8c47a',
@@ -296,37 +494,41 @@ export function createMuseumMaterials(
       clippingPlanes,
     }),
     darkRecess: new THREE.MeshStandardMaterial({
-      color: '#191410',
+      color: '#17120e',
       roughness: 0.96,
       metalness: 0.02,
       clippingPlanes,
     }),
+    // Scanned CC0 weathered cedar wood planks
     cedarWood: new THREE.MeshStandardMaterial({
-      color: '#69492f',
+      color: '#8c6544',
+      map: cc0Wood.map,
+      normalMap: cc0Wood.normalMap,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: cc0Wood.roughnessMap,
       roughness: 0.86,
-      metalness: 0.03,
+      metalness: 0.02,
+      envMapIntensity: 0.82,
       clippingPlanes,
     }),
-    terraceStone: new THREE.MeshStandardMaterial({
-      color: '#ddd0b7',
-      map: terraceTex.map,
-      normalMap: terraceTex.normalMap,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      roughnessMap: terraceTex.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.02,
-    }),
+    terraceStone,
     veilRoyal: new THREE.MeshStandardMaterial({
       color: '#4c265e',
-      roughness: 0.82,
-      metalness: 0.08,
+      map: cc0Fabric.map,
+      normalMap: cc0Fabric.normalMap,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughness: 0.84,
+      metalness: 0.06,
       side: THREE.DoubleSide,
     }),
     // Outer Babylonian woven tapestry hanging at the Sanctuary Porch entrance (Josephus War 5.212)
     tapestryVeil: new THREE.MeshStandardMaterial({
-      color: '#632442',
+      color: '#6b2645',
       emissive: '#220b18',
-      emissiveIntensity: 0.12,
+      emissiveIntensity: 0.14,
+      map: cc0Fabric.map,
+      normalMap: cc0Fabric.normalMap,
+      normalScale: new THREE.Vector2(0.6, 0.6),
       roughness: 0.84,
       metalness: 0.08,
       side: THREE.DoubleSide,
@@ -339,15 +541,44 @@ export function createMuseumMaterials(
       roughness: 0.5,
       toneMapped: false,
     }),
+    // Scanned CC0 woven linen awning fabric
     linenAwning: new THREE.MeshStandardMaterial({
-      color: '#dfd0b4',
+      color: '#e6d7bd',
+      map: cc0Fabric.map,
+      normalMap: cc0Fabric.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: cc0Fabric.roughnessMap,
       roughness: 0.92,
       metalness: 0.0,
       side: THREE.DoubleSide,
     }),
     pilgrimRobe: new THREE.MeshStandardMaterial({
-      color: '#e6dcc8',
-      roughness: 0.92,
+      color: '#e8decb',
+      map: cc0Fabric.map,
+      normalMap: cc0Fabric.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+    terracottaJar: new THREE.MeshStandardMaterial({
+      color: '#b86c47',
+      roughness: 0.82,
+      metalness: 0.02,
+      envMapIntensity: 0.85,
+    }),
+    woolAnimal: new THREE.MeshStandardMaterial({
+      color: '#dfd8c8',
+      roughness: 0.95,
+      metalness: 0.0,
+    }),
+    donkeyCoat: new THREE.MeshStandardMaterial({
+      color: '#7c6d5d',
+      roughness: 0.94,
+      metalness: 0.0,
+    }),
+    skinTone: new THREE.MeshStandardMaterial({
+      color: '#c7956d',
+      roughness: 0.78,
       metalness: 0.0,
     }),
   };

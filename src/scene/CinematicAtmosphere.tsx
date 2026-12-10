@@ -1,10 +1,10 @@
 import React, { Component, ReactNode, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Sky, Stars } from '@react-three/drei';
+import { Stars } from '@react-three/drei';
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { getJerusalemSunPosition, TEMPLE_MOUNT } from '../core/constants';
+import { TEMPLE_MOUNT } from '../core/constants';
 import { latLonToXZ, SITE_GPS } from '../core/geo';
 import { getTerrainY } from '../core/terrain';
 import { useAppStore } from '../store/useAppStore';
@@ -24,22 +24,33 @@ class PostFXErrorBoundary extends Component<
 }
 
 /**
- * Animated Volumetric Sacrificial Smoke Plume drifting gently in the Jerusalem breeze
- * from the Altar of Burnt Sacrifice inside the Temple Court.
+ * Upgraded Layered Volumetric Sacrificial Smoke Plume + Rising Embers
+ * drifting gently in the Jerusalem breeze from the Altar of Burnt Sacrifice.
  */
 function AltarIncenseSmoke() {
-  const count = 42;
+  const count = 64;
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const emberRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const color = useMemo(() => new THREE.Color(), []);
+
   const seeds = useMemo(() => {
-    const arr: Array<{ phase: number; speed: number; driftX: number; driftZ: number; size: number }> = [];
+    const arr: Array<{
+      phase: number;
+      speed: number;
+      driftX: number;
+      driftZ: number;
+      size: number;
+      wobble: number;
+    }> = [];
     for (let i = 0; i < count; i++) {
       arr.push({
         phase: i / count,
-        speed: 0.045 + (i % 5) * 0.006,
-        driftX: 16 + (i % 7) * 2.2,
-        driftZ: -10 + (i % 6) * 2.4,
-        size: 1.8 + (i % 4) * 0.7,
+        speed: 0.042 + (i % 7) * 0.0045,
+        driftX: 18 + (i % 7) * 2.5,
+        driftZ: -11 + (i % 6) * 2.6,
+        size: 1.5 + (i % 5) * 0.65,
+        wobble: 0.9 + (i % 4) * 0.4,
       });
     }
     return arr;
@@ -47,39 +58,78 @@ function AltarIncenseSmoke() {
 
   // Altar sits ~45 m east of Sanctuary center along the 4.223 deg skewed axis
   const baseX = 27.5;
-  const baseY = TEMPLE_MOUNT.esplanadeY + 13.8;
+  const baseY = TEMPLE_MOUNT.esplanadeY + 13.6;
   const baseZ = -2.0;
 
   useFrame(({ clock }) => {
-    if (!meshRef.current) return;
     const t = clock.getElapsedTime();
-    for (let i = 0; i < count; i++) {
-      const s = seeds[i];
-      const life = (t * s.speed + s.phase) % 1; // 0..1 rising
-      const y = baseY + life * 48;
-      const x = baseX + Math.pow(life, 1.35) * s.driftX + Math.sin(t * 0.8 + i) * 1.4;
-      const z = baseZ + Math.pow(life, 1.35) * s.driftZ + Math.cos(t * 0.6 + i) * 1.4;
-      const scale = s.size * (0.45 + life * 2.4) * Math.sin(life * Math.PI);
-      dummy.position.set(x, y, z);
-      dummy.scale.set(scale, scale * 0.78, scale);
-      dummy.rotation.set(life * 1.4, t * 0.2 + i, 0);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
+    if (meshRef.current) {
+      for (let i = 0; i < count; i++) {
+        const s = seeds[i];
+        const life = (t * s.speed + s.phase) % 1;
+        const y = baseY + life * 54;
+        const x = baseX + Math.pow(life, 1.32) * s.driftX + Math.sin(t * 0.75 + i) * s.wobble;
+        const z = baseZ + Math.pow(life, 1.32) * s.driftZ + Math.cos(t * 0.58 + i) * s.wobble;
+        const env = Math.sin(life * Math.PI);
+        const scale = s.size * (0.4 + life * 2.6) * env;
+        dummy.position.set(x, y, z);
+        dummy.scale.set(scale * 1.12, scale * 0.72, scale * 1.12);
+        dummy.rotation.set(life * 0.8, t * 0.16 + i, 0);
+        dummy.updateMatrix();
+        meshRef.current.setMatrixAt(i, dummy.matrix);
+
+        // Warm ember-lit tint near the altar transitioning to sunlit pale grey smoke aloft
+        const warm = Math.max(0, 1 - life * 3.5);
+        color.setRGB(
+          0.86 + warm * 0.14,
+          0.82 + warm * 0.04,
+          0.77 - warm * 0.14,
+        );
+        meshRef.current.setColorAt(i, color);
+      }
+      meshRef.current.instanceMatrix.needsUpdate = true;
+      if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
     }
-    meshRef.current.instanceMatrix.needsUpdate = true;
+
+    if (emberRef.current) {
+      for (let i = 0; i < 18; i++) {
+        const life = (t * 0.18 + i / 18) % 1;
+        const y = baseY - 0.3 + life * 12.5;
+        const x = baseX + Math.sin(t * 2.2 + i * 1.9) * (1.8 + life * 2.2);
+        const z = baseZ + Math.cos(t * 1.8 + i * 2.3) * (1.8 + life * 2.2);
+        const sc = (1 - life) * 0.22;
+        dummy.position.set(x, y, z);
+        dummy.scale.set(sc, sc, sc);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        emberRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      emberRef.current.instanceMatrix.needsUpdate = true;
+    }
   });
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, count]} frustumCulled={false}>
-      <icosahedronGeometry args={[1, 1]} />
-      <meshStandardMaterial
-        color="#e8dfd2"
-        transparent
-        opacity={0.22}
-        depthWrite={false}
-        roughness={1.0}
-      />
-    </instancedMesh>
+    <group name="AltarSmokeAndEmbers">
+      <instancedMesh ref={meshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+        <sphereGeometry args={[1, 10, 8]} />
+        <meshStandardMaterial
+          color="#ebe2d5"
+          transparent
+          opacity={0.16}
+          depthWrite={false}
+          roughness={1.0}
+        />
+      </instancedMesh>
+      <instancedMesh ref={emberRef} args={[undefined, undefined, 18]} frustumCulled={false}>
+        <sphereGeometry args={[1, 6, 6]} />
+        <meshStandardMaterial
+          color="#ff8a3d"
+          emissive="#ff5e14"
+          emissiveIntensity={3.2}
+          toneMapped={false}
+        />
+      </instancedMesh>
+    </group>
   );
 }
 
@@ -136,14 +186,14 @@ function SoaringBirds() {
 
 /**
  * Flickering Dusk & Night Torchlight Braziers illuminating the Temple Porch, Altar,
- * Nicanor Gate, Royal Stoa, Antonia Fortress, and Herod's Royal Palace.
+ * Southern Steps Plaza, Royal Stoa, and Herod's Royal Palace.
  */
 function DuskNightTorches({ hour }: { hour: number }) {
-  const isDuskOrNight = hour < 6.4 || hour > 17.5;
+  const isDuskOrNight = hour < 6.4 || hour > 17.2;
   const nightFactor = isDuskOrNight
     ? hour < 6.4
       ? Math.min(1, (6.4 - hour) / 1.2)
-      : Math.min(1, (hour - 17.5) / 1.2)
+      : Math.min(1, (hour - 17.2) / 1.2)
     : 0;
 
   const [palX, palZ] = useMemo(() => latLonToXZ(SITE_GPS.herodsPalace[0], SITE_GPS.herodsPalace[1]), []);
@@ -170,12 +220,12 @@ function DuskNightTorches({ hour }: { hour: number }) {
         distance={260}
         decay={1.5}
       />
-      {/* Royal Stoa & Southern Portico Warm Glow */}
+      {/* Royal Stoa & Southern Steps Plaza Torch Glow */}
       <pointLight
         ref={light2}
-        position={[30, TEMPLE_MOUNT.esplanadeY + 26, 200]}
+        position={[12, TEMPLE_MOUNT.esplanadeY - 6, 265]}
         color="#ffa852"
-        distance={240}
+        distance={220}
         decay={1.5}
       />
       {/* Herod's Royal Palace Courtyard Torches */}
@@ -191,67 +241,64 @@ function DuskNightTorches({ hour }: { hour: number }) {
 }
 
 /**
- * Complete AAA Atmospheric Sky, Aerial Perspective, Live Motion & Post-Processing Pipeline:
- *  - Physically-based Rayleigh/Mie Sky Dome + Night Stars
- *  - Real-time N8AO Screen-Space Contact Ambient Occlusion
- *  - Filmic HDR Bloom on 24k Gold & Sacrificial Altar Embers
- *  - ACES Filmic Tone Mapping + Cinema Lens Vignette
+ * v3.0 Realistic Atmospheric Haze, Altar Smoke, Live Birds, Dusk Torches,
+ * and Adaptive Post-Processing (N8AO tuned for Street-Level vs. Aerial + Filmic ACES + Bloom).
+ * Sky dome & IBL reflections are powered by the Poly Haven CC0 HDRI in JerusalemScene.tsx.
  */
 export const CinematicAtmosphere: React.FC = () => {
   const hour = useAppStore((s) => s.hour);
-  const sunPos = useMemo(() => getJerusalemSunPosition(hour, 950), [hour]);
+  const cameraMode = useAppStore((s) => s.cameraMode);
   const isNight = hour < 5.6 || hour > 18.8;
-  const isDawnDusk = (hour >= 5.6 && hour <= 7.4) || (hour >= 16.8 && hour <= 18.8);
+  const isGolden = (hour >= 5.6 && hour <= 8.0) || (hour >= 15.5 && hour <= 18.8);
 
-  const fogColor = isNight ? '#0e1525' : isDawnDusk ? '#d6a47e' : '#c8d6e3';
-  const fogDensity = isNight ? 0.00038 : isDawnDusk ? 0.00028 : 0.00022;
+  const fogColor = isNight ? '#0e1525' : isGolden ? '#dfccb2' : '#cfdbe6';
+  const fogDensity =
+    cameraMode === 'walk'
+      ? isNight
+        ? 0.00055
+        : isGolden
+          ? 0.00038
+          : 0.00028
+      : isNight
+        ? 0.00038
+        : isGolden
+          ? 0.00026
+          : 0.0002;
 
   return (
     <>
-      {/* Aerial Perspective Exponential Fog tinted dynamically to the Mediterranean horizon */}
+      {/* Subtle Mediterranean atmospheric light haze */}
       <fogExp2 attach="fog" args={[fogColor, fogDensity]} />
 
-      {/* Physically-based Preetham/Hosek-Wilkie Atmospheric Scattering Sky */}
-      {!isNight ? (
-        <Sky
-          distance={450000}
-          sunPosition={sunPos}
-          inclination={0.49}
-          azimuth={0.25}
-          turbidity={isDawnDusk ? 7.5 : 3.4}
-          rayleigh={isDawnDusk ? 2.6 : 1.15}
-          mieCoefficient={isDawnDusk ? 0.009 : 0.004}
-          mieDirectionalG={0.86}
-        />
-      ) : (
+      {isNight && (
         <>
           <color attach="background" args={['#0a101d']} />
           <Stars radius={1800} depth={120} count={2800} factor={4} saturation={0.2} fade speed={0.4} />
         </>
       )}
 
-      {/* Living World Motion: Altar Smoke, Soaring Birds & Dusk/Night Torches */}
+      {/* Living World Atmosphere: Layered Altar Smoke, Embers, Soaring Birds & Dusk Torches */}
       <AltarIncenseSmoke />
       <SoaringBirds />
       <DuskNightTorches hour={hour} />
 
-      {/* AAA Real-Time Post-Processing Stack (N8AO + HDR Bloom + Vignette + ACES Filmic) */}
+      {/* Tuned Filmic Post-Processing Stack (Adaptive N8AO + Subtle HDR Bloom + Vignette + ACES) */}
       <PostFXErrorBoundary>
         <EffectComposer multisampling={4}>
           <N8AO
             halfRes
-            aoRadius={8.5}
-            distanceFalloff={1.15}
-            intensity={2.1}
+            aoRadius={cameraMode === 'walk' ? 2.4 : 7.5}
+            distanceFalloff={cameraMode === 'walk' ? 0.85 : 1.15}
+            intensity={cameraMode === 'walk' ? 2.4 : 2.0}
             color="#1c150e"
           />
           <Bloom
             mipmapBlur
-            luminanceThreshold={1.05}
+            luminanceThreshold={1.08}
             luminanceSmoothing={0.25}
-            intensity={0.38}
+            intensity={0.34}
           />
-          <Vignette eskil={false} offset={0.24} darkness={0.34} />
+          <Vignette eskil={false} offset={0.26} darkness={0.28} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       </PostFXErrorBoundary>

@@ -284,6 +284,32 @@ assertCheck(
   `landmarks=${LANDMARKS.length}, districts=${DISTRICTS.length}, stages=${PASSION_STAGES.length}`,
 );
 
+// 12. v3.0 CC0 HDRI + Scanned PBR Assets & License Registry Verification
+const cc0RequiredFiles = [
+  'public/hdri/kloppenheim_06_puresky_1k.hdr',
+  'ASSETS_LICENSES.md',
+  ...[
+    'sandstone_blocks_05',
+    'white_sandstone_blocks_02',
+    'stone_tiles_02',
+    'rocks_ground_02',
+    'weathered_brown_planks',
+    'fabric_pattern_07',
+  ].flatMap((id) => [
+    `public/textures/cc0/${id}_diff_1k.jpg`,
+    `public/textures/cc0/${id}_nor_gl_1k.jpg`,
+    `public/textures/cc0/${id}_rough_1k.jpg`,
+  ]),
+];
+const cc0Present = cc0RequiredFiles.filter((rel) =>
+  fs.existsSync(path.resolve(process.cwd(), rel)),
+).length;
+assertCheck(
+  'All v3.0 CC0 Poly Haven HDRI, scanned PBR maps & ASSETS_LICENSES.md verified',
+  cc0Present === cc0RequiredFiles.length,
+  `${cc0Present}/${cc0RequiredFiles.length} v3.0 CC0 assets & license manifest present`,
+);
+
 let failed = 0;
 for (const c of checks) {
   const icon = c.pass ? 'PASS' : 'FAIL';

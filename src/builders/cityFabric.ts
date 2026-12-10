@@ -3,6 +3,7 @@ import { PLAT_LOCAL, PLAT_ORIGIN_OFFSET_X, PLAT_ORIGIN_OFFSET_Z, TEMPLE_MOUNT } 
 import { latLonToXZ, SITE_GPS } from '../core/geo';
 import { MuseumMaterialSet } from '../core/materials';
 import { getTerrainY, sampleFootprintStats } from '../core/terrain';
+import { createCypressGeometry } from './lifeAndProps';
 
 function seededRandom(seed: number): () => number {
   let s = seed % 2147483647;
@@ -282,7 +283,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
 
   // Mediterranean Cypress Spires
   const cypressCount = 65;
-  const cypressGeom = new THREE.ConeGeometry(1.0, 1.0, 8);
+  const cypressGeom = createCypressGeometry();
   const cypressInst = new THREE.InstancedMesh(cypressGeom, mats.foliageCypress, cypressCount);
   cypressInst.castShadow = true;
   for (let i = 0; i < cypressCount; i++) {
@@ -291,7 +292,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     const y = getTerrainY(x, z);
     const h = 8.5 + rand() * 5.5;
     const rad = 1.3 + rand() * 0.7;
-    dummy.position.set(x, y + h / 2 - 0.5, z);
+    dummy.position.set(x, y - 0.5, z);
     dummy.scale.set(rad, h, rad);
     dummy.rotation.set(0, rand() * Math.PI, 0);
     dummy.updateMatrix();
@@ -357,77 +358,10 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   rockInst.instanceMatrix.needsUpdate = true;
   group.add(rockInst);
 
-  // Woven Linen Market Stall Awnings along Herodian Western Wall Street
-  const stallCount = 14;
-  const awningGeom = new THREE.BoxGeometry(4.8, 0.18, 6.2);
-  const awningInst = new THREE.InstancedMesh(awningGeom, mats.linenAwning, stallCount);
-  awningInst.castShadow = true;
-  for (let i = 0; i < stallCount; i++) {
-    const sz = -65 + i * 17;
-    const sx = swX - 8.5;
-    const sy = getTerrainY(sx, sz) + 4.4;
-    dummy.position.set(sx, sy, sz);
-    dummy.scale.set(1, 1, 1);
-    dummy.rotation.set(0, 0, -0.18);
-    dummy.updateMatrix();
-    awningInst.setMatrixAt(i, dummy.matrix);
-
-    const warm = i % 3 === 0 ? [0.85, 0.72, 0.54] : i % 3 === 1 ? [0.76, 0.48, 0.34] : [0.88, 0.83, 0.72];
-    color.setRGB(warm[0], warm[1], warm[2]);
-    awningInst.setColorAt(i, color);
-  }
-  awningInst.instanceMatrix.needsUpdate = true;
-  if (awningInst.instanceColor) awningInst.instanceColor.needsUpdate = true;
-  group.add(awningInst);
-
-  // 360 Human-Scale (1.75 m) Instanced Pilgrims on Temple Esplanade, Southern Steps & Pilgrim Street
-  const pilgrimCount = 360;
-  const pilgrimGeom = new THREE.CylinderGeometry(0.28, 0.42, 1.75, 6);
-  const pilgrimInst = new THREE.InstancedMesh(pilgrimGeom, mats.pilgrimRobe, pilgrimCount);
-  pilgrimInst.castShadow = true;
-  const robePalette: Array<[number, number, number]> = [
-    [0.92, 0.88, 0.78],
-    [0.82, 0.68, 0.48],
-    [0.58, 0.34, 0.26],
-    [0.32, 0.42, 0.54],
-    [0.74, 0.66, 0.54],
-  ];
-
-  for (let i = 0; i < pilgrimCount; i++) {
-    let px = 0;
-    let pz = 0;
-    let py = TEMPLE_MOUNT.esplanadeY + 0.95;
-
-    if (i < 240) {
-      px = -75 + rand() * 235;
-      pz = -180 + rand() * 380;
-      if (px > -50 && px < 140 && pz > -65 && pz < 65) {
-        pz = pz < 0 ? -95 - rand() * 75 : 95 + rand() * 95;
-      }
-      py = TEMPLE_MOUNT.esplanadeY + 0.95;
-    } else if (i < 310) {
-      px = -35 + rand() * 140;
-      pz = swZ + 22 + rand() * 42;
-      py = getTerrainY(px, pz) + 1.25;
-    } else {
-      px = swX - 15 + rand() * 10;
-      pz = -60 + rand() * 210;
-      py = getTerrainY(px, pz) + 1.35;
-    }
-
-    dummy.position.set(px, py, pz);
-    dummy.scale.set(1, 0.92 + rand() * 0.16, 1);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.updateMatrix();
-    pilgrimInst.setMatrixAt(i, dummy.matrix);
-
-    const rgb = robePalette[i % robePalette.length];
-    color.setRGB(rgb[0], rgb[1], rgb[2]);
-    pilgrimInst.setColorAt(i, color);
-  }
-  pilgrimInst.instanceMatrix.needsUpdate = true;
-  if (pilgrimInst.instanceColor) pilgrimInst.instanceColor.needsUpdate = true;
-  group.add(pilgrimInst);
+  // Market stalls, amphorae, animals & animated pilgrims are built by lifeAndProps.ts + LivingWorld.tsx
+  void swX;
+  void swZ;
+  void TEMPLE_MOUNT;
 
   return group;
 }

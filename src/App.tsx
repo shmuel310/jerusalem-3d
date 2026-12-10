@@ -3,6 +3,7 @@ import { JerusalemScene } from './scene/JerusalemScene';
 import { TopBar } from './ui/TopBar';
 import { TimelinePlayer } from './ui/TimelinePlayer';
 import { StoryDrawer } from './ui/StoryDrawer';
+import { WalkHud } from './ui/WalkHud';
 import { useAppStore } from './store/useAppStore';
 
 interface ErrorBoundaryState {
@@ -51,6 +52,7 @@ export const App: React.FC = () => {
     toggleDistricts,
     setLang,
     setActiveStage,
+    toggleCameraMode,
   } = useAppStore();
 
   // Keyboard shortcuts (X, R, Q, H, M, D, L) + URL query deep-linking (?lang=zh-Hant&stage=5&holyland66=1)
@@ -77,8 +79,9 @@ export const App: React.FC = () => {
       if (k === 'q') toggleSquare500();
       if (k === 'h') toggleHolyland66();
       if (k === 'm') toggleModernOverlay();
-      if (k === 'd') toggleDistricts();
+      if (k === 'd' && useAppStore.getState().cameraMode !== 'walk') toggleDistricts();
       if (k === 'l') toggleLabels();
+      if (k === 'v') toggleCameraMode();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -92,6 +95,7 @@ export const App: React.FC = () => {
     toggleDistricts,
     setLang,
     setActiveStage,
+    toggleCameraMode,
   ]);
 
   return (
@@ -102,6 +106,7 @@ export const App: React.FC = () => {
       <TopBar />
       <TimelinePlayer />
       <StoryDrawer />
+      <WalkHud />
     </main>
   );
 };

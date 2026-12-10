@@ -19,6 +19,7 @@ import {
   createRetainingPodium,
   createSteppedStaircase,
 } from './architecturalKit';
+import { buildSouthernStepsBenchmark, createBronzeTorchStandard } from './southernStepsDetail';
 
 export interface TempleMountBuildOptions {
   showRoofs: boolean;
@@ -403,74 +404,27 @@ export function buildTempleMountGroup(
   tadiGate.rotation.y = Math.PI;
   group.add(tadiGate);
 
-  // 4. Southern 30-Step Monumental Stairs, Double & Triple Gates + Ophel Public Building & Mikva'ot
-  const doubleGateX = stoaCenterX - 30;
-  const tripleGateX = stoaCenterX + 68;
-  const southStairBaseY = sampleFootprintStats(doubleGateX, sw[1] + 18, 66, 28, 0, 4).minY - 1.5;
-  const southStairTopY = platformTopY - 6.5;
-  const southStairs = createSteppedStaircase(
-    65.5,
-    Math.max(6, southStairTopY - southStairBaseY),
-    28,
-    24,
-    mats,
-    mats.dressedLimestone,
+  // 4. Phase 1 Benchmark: High-Detail Southern Steps, Individual Ashlar Courses,
+  //    Arched Double & Triple Gates, Ophel Plaza, Bronze Standards & Stepped Mikva'ot
+  group.add(
+    buildSouthernStepsBenchmark(mats, {
+      sw,
+      se,
+      stoaCenterX,
+      platformTopY,
+    }),
   );
-  southStairs.position.set(doubleGateX, southStairBaseY, sw[1] + 15);
-  southStairs.name = 'SouthernMonumentalStairs';
-  group.add(southStairs);
 
-  for (const off of [-6.5, 6.5]) {
-    const dgPortal = createMonumentalPortal(9.5, 11.5, 4.5, mats, { withBronzeDoors: true });
-    dgPortal.position.set(doubleGateX + off, southStairTopY - 0.5, sw[1] + 1.2);
-    group.add(dgPortal);
-  }
-
-  const tripleBaseY = sampleFootprintStats(tripleGateX, sw[1] + 18, 28, 32, 0, 4).minY - 1.5;
-  const tripleStairs = createSteppedStaircase(
-    26,
-    Math.max(6, southStairTopY - tripleBaseY),
-    30,
-    18,
-    mats,
-    mats.dressedLimestone,
-  );
-  tripleStairs.position.set(tripleGateX, tripleBaseY, sw[1] + 16);
-  group.add(tripleStairs);
-
-  for (const off of [-7.5, 0, 7.5]) {
-    const tgPortal = createMonumentalPortal(6.2, 10.5, 4.5, mats, { withBronzeDoors: true });
-    tgPortal.position.set(tripleGateX + off, southStairTopY - 0.5, sw[1] + 1.2);
-    group.add(tgPortal);
-  }
-
-  // Ophel Public Building & Ritual Bathhouse between Double Gate & Triple Gate (Ritmeyer BAR)
-  const ophelPubX = (doubleGateX + tripleGateX) / 2 + 4;
-  const ophelPubZ = sw[1] + 28;
-  const ophelPubPod = createRetainingPodium(ophelPubX, ophelPubZ, 32, 22, mats, {
-    padClearance: 0.6,
-    skirtDepth: 4.5,
-    name: 'OphelPublicBuildingPodium',
-  });
-  const ophelPubHall = new THREE.Mesh(new THREE.BoxGeometry(28, 8.2, 18), mats.dressedLimestone);
-  ophelPubHall.position.set(0, ophelPubPod.floorY + 4.1, 0);
-  ophelPubHall.castShadow = true;
-  ophelPubHall.receiveShadow = true;
-  const ophelPubCornice = new THREE.Mesh(new THREE.BoxGeometry(29.2, 0.8, 19.2), mats.marbleWhite);
-  ophelPubCornice.position.set(0, ophelPubPod.floorY + 8.5, 0);
-  ophelPubPod.podiumGroup.add(ophelPubHall, ophelPubCornice);
-  group.add(ophelPubPod.podiumGroup);
-
-  for (const mx of [stoaCenterX - 78, stoaCenterX - 62, stoaCenterX + 18]) {
-    const { podiumGroup, floorY } = createRetainingPodium(mx, sw[1] + 44, 12, 12, mats, {
-      padClearance: 0.4,
-      skirtDepth: 3.0,
-      name: 'SouthernMikveh',
-    });
-    const water = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.4, 9.2), mats.waterPool);
-    water.position.set(0, floorY + 0.1, 0);
-    podiumGroup.add(water);
-    group.add(podiumGroup);
+  // Monumental Temple Esplanade bronze lamp standards framing the Sacred Precinct approach
+  for (const [tx, tz] of [
+    [138, -24],
+    [138, 24],
+    [102, -48],
+    [102, 48],
+  ] as const) {
+    const lamp = createBronzeTorchStandard(mats, 12.0);
+    lamp.position.set(tx, platformTopY + 0.1, tz);
+    group.add(lamp);
   }
 
   // 5. Terrain-Conforming Herodian Western Wall Street & Vaulted Shops
