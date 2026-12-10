@@ -14,6 +14,7 @@ export default defineConfig({
         manualChunks: {
           'three-core': ['three'],
           'r3f-drei': ['@react-three/fiber', '@react-three/drei'],
+          'postfx': ['@react-three/postprocessing', 'postprocessing', 'n8ao'],
           'react-vendor': ['react', 'react-dom', 'zustand'],
         },
       },

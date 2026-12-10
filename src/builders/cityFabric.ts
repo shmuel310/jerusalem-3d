@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLAT_LOCAL, PLAT_ORIGIN_OFFSET_X, PLAT_ORIGIN_OFFSET_Z, TEMPLE_MOUNT } from '../core/constants';
 import { latLonToXZ, SITE_GPS } from '../core/geo';
 import { MuseumMaterialSet } from '../core/materials';
 import { getTerrainY, sampleFootprintStats } from '../core/terrain';
@@ -41,7 +42,6 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
 
   const houses: CityHouseSpec[] = [];
 
-  // 1. Upper City (wealthier courtyard mansions, Western Hill inside First Wall)
   for (let i = 0; i < 250; i++) {
     const x = -645 + rand() * 440;
     const z = 115 + rand() * 545;
@@ -62,7 +62,6 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
     });
   }
 
-  // 2. Lower City (dense terraced houses along Tyropoeon & City of David)
   for (let i = 0; i < 340; i++) {
     const x = -210 + rand() * 290;
     const z = 278 + rand() * 490;
@@ -80,7 +79,6 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
     });
   }
 
-  // 3. Northern Market Quarter (strictly inside Second Wall, east of Golgotha)
   for (let i = 0; i < 145; i++) {
     const x = -405 + rand() * 225;
     const z = -195 + rand() * 255;
@@ -102,9 +100,10 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
 }
 
 /**
- * High-detail multi-component InstancedMesh city fabric with ZERO-SINKING terrain grounding,
- * organic multi-cluster Mediterranean Olive trees (4 foliage lobes per tree), Cypress spires,
- * and scattered Judean limestone rock outcrops along the Kidron Valley.
+ * Open-world AAA InstancedMesh city fabric with ZERO-SINKING terrain grounding,
+ * organic 4-lobe Mediterranean Olive trees, Cypress spires, 1,100 hillside scrub tufts,
+ * Kidron limestone boulders, linen market awnings, and 360 human-scale (1.75 m) pilgrims
+ * bringing First-Century Jerusalem to living scale.
  */
 export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const group = new THREE.Group();
@@ -114,6 +113,8 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
 
   const [golX, golZ] = latLonToXZ(SITE_GPS.golgotha[0], SITE_GPS.golgotha[1]);
   const [gethX, gethZ] = latLonToXZ(SITE_GPS.gethsemane[0], SITE_GPS.gethsemane[1]);
+  const swX = PLAT_LOCAL.SW[0] + PLAT_ORIGIN_OFFSET_X;
+  const swZ = PLAT_LOCAL.SW[1] + PLAT_ORIGIN_OFFSET_Z;
 
   const houses = generateCityHouseSpecs();
   const n = houses.length;
@@ -196,7 +197,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   pergolaInst.instanceMatrix.needsUpdate = true;
   group.add(plinthInst, bodyInst, parapetInst, windowBandInst, pergolaInst);
 
-  // Organic Multi-Cluster Mediterranean Olive Groves (4 irregular foliage lobes per tree + gnarled trunks)
+  // Organic 4-Lobe Mediterranean Olive Groves
   const olives: Array<[number, number, number]> = [];
   for (let i = 0; i < 240; i++) {
     const x = gethX - 105 + rand() * 540;
@@ -235,7 +236,6 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     dummy.updateMatrix();
     trunkInst.setMatrixAt(i, dummy.matrix);
 
-    // 4 overlapping irregular olive foliage lobes per tree (organic Mediterranean canopy silhouette)
     const lobeOffsets: Array<[number, number, number, number]> = [
       [0, 0.35, 0, 0.95],
       [r * 0.55, 0.12, r * 0.35, 0.74],
@@ -266,7 +266,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
   group.add(trunkInst, crownInst);
 
-  // Mediterranean Cypress Spires accenting Gethsemane & Mount of Olives ridges
+  // Mediterranean Cypress Spires
   const cypressCount = 65;
   const cypressGeom = new THREE.ConeGeometry(1.0, 1.0, 8);
   const cypressInst = new THREE.InstancedMesh(cypressGeom, mats.foliageCypress, cypressCount);
@@ -286,19 +286,57 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   cypressInst.instanceMatrix.needsUpdate = true;
   group.add(cypressInst);
 
-  // Scattered Judean Limestone Outcrops & Boulders along the Kidron Valley slope (image_1904b6.jpg)
-  const rockCount = 120;
+  // 1,100 Mediterranean Hillside Scrub Bushes & Wild Grass Tufts (eliminates bare CG slopes)
+  const scrubCount = 1100;
+  const scrubGeom = new THREE.DodecahedronGeometry(1, 0);
+  const scrubInst = new THREE.InstancedMesh(scrubGeom, mats.scrubBush, scrubCount);
+  scrubInst.receiveShadow = true;
+  for (let i = 0; i < scrubCount; i++) {
+    const region = i % 3;
+    let x = 0;
+    let z = 0;
+    if (region === 0) {
+      // Kidron Valley & Mount of Olives
+      x = 185 + rand() * 680;
+      z = -460 + rand() * 1020;
+    } else if (region === 1) {
+      // Golgotha & Northern Quarry Hills
+      x = -760 + rand() * 380;
+      z = -520 + rand() * 420;
+    } else {
+      // Southern Hinnom & Kidron slopes
+      x = -520 + rand() * 880;
+      z = 740 + rand() * 280;
+    }
+    const y = getTerrainY(x, z);
+    const sr = 0.8 + rand() * 1.9;
+    dummy.position.set(x, y + sr * 0.25, z);
+    dummy.scale.set(sr * 1.25, sr * 0.55, sr * 1.15);
+    dummy.rotation.set(0, rand() * Math.PI, 0);
+    dummy.updateMatrix();
+    scrubInst.setMatrixAt(i, dummy.matrix);
+
+    const v = 0.75 + rand() * 0.45;
+    color.setRGB(0.42 * v, 0.46 * v, 0.28 * v);
+    scrubInst.setColorAt(i, color);
+  }
+  scrubInst.instanceMatrix.needsUpdate = true;
+  if (scrubInst.instanceColor) scrubInst.instanceColor.needsUpdate = true;
+  group.add(scrubInst);
+
+  // Scattered Judean Limestone Outcrops & Boulders along Kidron Valley
+  const rockCount = 140;
   const rockGeom = new THREE.DodecahedronGeometry(1, 1);
   const rockInst = new THREE.InstancedMesh(rockGeom, mats.quarryStone, rockCount);
   rockInst.castShadow = true;
   rockInst.receiveShadow = true;
   for (let i = 0; i < rockCount; i++) {
-    const x = 195 + rand() * 210;
-    const z = -260 + rand() * 560;
+    const x = 190 + rand() * 240;
+    const z = -290 + rand() * 620;
     const y = getTerrainY(x, z);
-    const sx = 2.4 + rand() * 5.5;
+    const sx = 2.2 + rand() * 5.2;
     const sy = 1.0 + rand() * 2.2;
-    const sz = 2.4 + rand() * 5.2;
+    const sz = 2.2 + rand() * 5.0;
     dummy.position.set(x, y + sy * 0.25, z);
     dummy.scale.set(sx, sy, sz);
     dummy.rotation.set((rand() - 0.5) * 0.3, rand() * Math.PI, (rand() - 0.5) * 0.3);
@@ -307,6 +345,81 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   }
   rockInst.instanceMatrix.needsUpdate = true;
   group.add(rockInst);
+
+  // Woven Linen Market Stall Awnings along Herodian Western Wall Street
+  const stallCount = 14;
+  const awningGeom = new THREE.BoxGeometry(4.8, 0.18, 6.2);
+  const awningInst = new THREE.InstancedMesh(awningGeom, mats.linenAwning, stallCount);
+  awningInst.castShadow = true;
+  for (let i = 0; i < stallCount; i++) {
+    const sz = -65 + i * 17;
+    const sx = swX - 8.5;
+    const sy = getTerrainY(sx, sz) + 4.4;
+    dummy.position.set(sx, sy, sz);
+    dummy.scale.set(1, 1, 1);
+    dummy.rotation.set(0, 0, -0.18);
+    dummy.updateMatrix();
+    awningInst.setMatrixAt(i, dummy.matrix);
+
+    const warm = i % 3 === 0 ? [0.85, 0.72, 0.54] : i % 3 === 1 ? [0.76, 0.48, 0.34] : [0.88, 0.83, 0.72];
+    color.setRGB(warm[0], warm[1], warm[2]);
+    awningInst.setColorAt(i, color);
+  }
+  awningInst.instanceMatrix.needsUpdate = true;
+  if (awningInst.instanceColor) awningInst.instanceColor.needsUpdate = true;
+  group.add(awningInst);
+
+  // 360 Human-Scale (1.75 m) Instanced Pilgrims on Temple Esplanade, Southern Steps & Pilgrim Street
+  const pilgrimCount = 360;
+  const pilgrimGeom = new THREE.CylinderGeometry(0.28, 0.42, 1.75, 6);
+  const pilgrimInst = new THREE.InstancedMesh(pilgrimGeom, mats.pilgrimRobe, pilgrimCount);
+  pilgrimInst.castShadow = true;
+  const robePalette: Array<[number, number, number]> = [
+    [0.92, 0.88, 0.78], // Natural undyed wool
+    [0.82, 0.68, 0.48], // Warm ochre tunic
+    [0.58, 0.34, 0.26], // Judean terracotta-crimson
+    [0.32, 0.42, 0.54], // Indigo-blue cloak
+    [0.74, 0.66, 0.54], // Sand linen
+  ];
+
+  for (let i = 0; i < pilgrimCount; i++) {
+    let px = 0;
+    let pz = 0;
+    let py = TEMPLE_MOUNT.esplanadeY + 0.95;
+
+    if (i < 240) {
+      // Court of the Gentiles esplanade (avoiding Sanctuary inner footprint)
+      px = -75 + rand() * 235;
+      pz = -180 + rand() * 380;
+      if (px > -50 && px < 140 && pz > -65 && pz < 65) {
+        pz = pz < 0 ? -95 - rand() * 75 : 95 + rand() * 95;
+      }
+      py = TEMPLE_MOUNT.esplanadeY + 0.95;
+    } else if (i < 310) {
+      // Southern Steps Plaza & Mikva'ot area
+      px = -35 + rand() * 140;
+      pz = swZ + 22 + rand() * 42;
+      py = getTerrainY(px, pz) + 1.25;
+    } else {
+      // Herodian Western Street & Market
+      px = swX - 15 + rand() * 10;
+      pz = -60 + rand() * 210;
+      py = getTerrainY(px, pz) + 1.35;
+    }
+
+    dummy.position.set(px, py, pz);
+    dummy.scale.set(1, 0.92 + rand() * 0.16, 1);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.updateMatrix();
+    pilgrimInst.setMatrixAt(i, dummy.matrix);
+
+    const rgb = robePalette[i % robePalette.length];
+    color.setRGB(rgb[0], rgb[1], rgb[2]);
+    pilgrimInst.setColorAt(i, color);
+  }
+  pilgrimInst.instanceMatrix.needsUpdate = true;
+  if (pilgrimInst.instanceColor) pilgrimInst.instanceColor.needsUpdate = true;
+  group.add(pilgrimInst);
 
   return group;
 }

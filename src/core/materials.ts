@@ -3,16 +3,18 @@ import * as THREE from 'three';
 export interface MuseumMaterialSet {
   ashlarWall: THREE.MeshStandardMaterial;
   dressedLimestone: THREE.MeshStandardMaterial;
-  marbleWhite: THREE.MeshStandardMaterial;
-  gildedGold: THREE.MeshStandardMaterial;
+  marbleWhite: THREE.MeshPhysicalMaterial;
+  gildedGold: THREE.MeshPhysicalMaterial;
   corinthianBronze: THREE.MeshStandardMaterial;
   metalRoof: THREE.MeshStandardMaterial;
   plasterHouse: THREE.MeshStandardMaterial;
   esplanadePaving: THREE.MeshStandardMaterial;
   bedrockTerrain: THREE.MeshStandardMaterial;
-  waterPool: THREE.MeshStandardMaterial;
+  waterPool: THREE.MeshPhysicalMaterial;
+  waterNormalMap: THREE.Texture | null;
   foliageOlive: THREE.MeshStandardMaterial;
   foliageCypress: THREE.MeshStandardMaterial;
+  scrubBush: THREE.MeshStandardMaterial;
   plinthWood: THREE.MeshStandardMaterial;
   quarryStone: THREE.MeshStandardMaterial;
   sanctuaryInterior: THREE.MeshStandardMaterial;
@@ -21,6 +23,8 @@ export interface MuseumMaterialSet {
   terraceStone: THREE.MeshStandardMaterial;
   veilRoyal: THREE.MeshStandardMaterial;
   emberGlow: THREE.MeshStandardMaterial;
+  linenAwning: THREE.MeshStandardMaterial;
+  pilgrimRobe: THREE.MeshStandardMaterial;
 }
 
 interface PBRTriplet {
@@ -87,15 +91,16 @@ function load4KPBRTriplet(
 }
 
 /**
- * Builds the 4K-ready photographic PBR material suite for Second Temple Jerusalem.
- * All 9 primary architectural & geological materials use seamless 4096x4096 Albedo,
- * Normal, and Roughness maps with anisotropic filtering.
+ * Builds the 4K-ready AAA physical PBR material suite for Second Temple Jerusalem.
+ * Uses 28 seamless 4096x4096 Albedo, Normal, Roughness, and animated Water Ripple maps
+ * with MeshPhysicalMaterial clearcoat & Fresnel specular on Temple marble, 24k gold, and pools.
  * Strictly avoids red terracotta roof tiles on the Royal Stoa (Ritmeyer p. 69; Notley p. 89).
  */
 export function createMuseumMaterials(
   clippingPlanes: THREE.Plane[] = [],
   anisotropy = 16,
 ): MuseumMaterialSet {
+  const base = getTextureBaseUrl();
   const ashlar = load4KPBRTriplet('herodian-ashlar-4k', 3, 2, anisotropy);
   const dressed = load4KPBRTriplet('dressed-limestone-4k', 2.5, 2, anisotropy);
   const marble = load4KPBRTriplet('temple-marble-4k', 2, 2, anisotropy);
@@ -106,113 +111,151 @@ export function createMuseumMaterials(
   const plaster = load4KPBRTriplet('plaster-house-4k', 1.5, 1.5, anisotropy);
   const bedrock = load4KPBRTriplet('bedrock-terrain-4k', 28, 28, anisotropy);
   const terraceTex = load4KPBRTriplet('herodian-ashlar-4k', 2, 1, anisotropy);
+  const waterNormalMap = loadCachedTexture(
+    `${base}water-ripple-4k_normal.jpg`,
+    5,
+    5,
+    false,
+    anisotropy,
+  );
 
   return {
     ashlarWall: new THREE.MeshStandardMaterial({
       color: '#efe5d2',
       map: ashlar.map,
       normalMap: ashlar.normalMap,
-      normalScale: new THREE.Vector2(1.2, 1.2),
+      normalScale: new THREE.Vector2(1.25, 1.25),
       roughnessMap: ashlar.roughnessMap,
-      roughness: 0.9,
+      roughness: 0.88,
       metalness: 0.02,
+      envMapIntensity: 0.9,
     }),
     dressedLimestone: new THREE.MeshStandardMaterial({
       color: '#f3ebdc',
       map: dressed.map,
       normalMap: dressed.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.9, 0.9),
       roughnessMap: dressed.roughnessMap,
-      roughness: 0.84,
+      roughness: 0.82,
       metalness: 0.02,
+      envMapIntensity: 0.95,
       clippingPlanes,
     }),
-    marbleWhite: new THREE.MeshStandardMaterial({
-      color: '#fbf8f2',
+    // Physical cut-stone sheen for Herod's Temple Sanctuary & Corinthian columns
+    marbleWhite: new THREE.MeshPhysicalMaterial({
+      color: '#fcf9f3',
       map: marble.map,
       normalMap: marble.normalMap,
-      normalScale: new THREE.Vector2(0.5, 0.5),
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: marble.roughnessMap,
-      roughness: 0.36,
-      metalness: 0.05,
+      roughness: 0.34,
+      metalness: 0.04,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.32,
+      envMapIntensity: 1.15,
       clippingPlanes,
     }),
-    // Radiant sunlit 24k hammered gold leaf (calibrated for bright IBL so it gleams gold, never dark brown)
-    gildedGold: new THREE.MeshStandardMaterial({
-      color: '#ffd966',
-      emissive: '#593e0c',
-      emissiveIntensity: 0.24,
+    // Radiant sunlit 24k hammered gold leaf calibrated for HDR Bloom & physical sky reflection
+    gildedGold: new THREE.MeshPhysicalMaterial({
+      color: '#ffe078',
+      emissive: '#6e4c0e',
+      emissiveIntensity: 0.28,
       map: gold.map,
       normalMap: gold.normalMap,
       normalScale: new THREE.Vector2(0.65, 0.65),
       roughnessMap: gold.roughnessMap,
-      roughness: 0.26,
-      metalness: 0.72,
+      roughness: 0.22,
+      metalness: 0.82,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.45,
       clippingPlanes,
     }),
     corinthianBronze: new THREE.MeshStandardMaterial({
-      color: '#d4a259',
-      emissive: '#33200a',
+      color: '#d6a45c',
+      emissive: '#382208',
       emissiveIntensity: 0.14,
       map: bronze.map,
       normalMap: bronze.normalMap,
-      normalScale: new THREE.Vector2(1.0, 1.0),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: bronze.roughnessMap,
-      roughness: 0.34,
-      metalness: 0.68,
+      roughness: 0.32,
+      metalness: 0.72,
+      envMapIntensity: 1.2,
       clippingPlanes,
     }),
     // Weathered standing-seam lead-copper slate roof for Royal Stoa (NO terracotta tiles before AD 70)
     metalRoof: new THREE.MeshStandardMaterial({
-      color: '#737f7c',
+      color: '#717d7a',
       map: metalRoofTex.map,
       normalMap: metalRoofTex.normalMap,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(1.2, 1.2),
       roughnessMap: metalRoofTex.roughnessMap,
-      roughness: 0.44,
-      metalness: 0.52,
+      roughness: 0.42,
+      metalness: 0.56,
+      envMapIntensity: 1.15,
     }),
     plasterHouse: new THREE.MeshStandardMaterial({
       color: '#eee3cf',
       map: plaster.map,
       normalMap: plaster.normalMap,
-      normalScale: new THREE.Vector2(0.65, 0.65),
+      normalScale: new THREE.Vector2(0.7, 0.7),
       roughnessMap: plaster.roughnessMap,
       roughness: 0.92,
       metalness: 0.01,
+      envMapIntensity: 0.85,
     }),
     esplanadePaving: new THREE.MeshStandardMaterial({
       color: '#efe7d8',
       map: paving.map,
       normalMap: paving.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(0.8, 0.8),
       roughnessMap: paving.roughnessMap,
-      roughness: 0.84,
+      roughness: 0.82,
       metalness: 0.02,
+      envMapIntensity: 0.9,
     }),
     bedrockTerrain: new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: bedrock.map,
       normalMap: bedrock.normalMap,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: bedrock.roughnessMap,
       roughness: 0.94,
       metalness: 0.0,
+      envMapIntensity: 0.75,
     }),
-    waterPool: new THREE.MeshStandardMaterial({
-      color: '#2e6b78',
-      roughness: 0.1,
-      metalness: 0.25,
+    // Animated 4K normal-mapped physical water with Fresnel sky reflections
+    waterPool: new THREE.MeshPhysicalMaterial({
+      color: '#1e5f6e',
+      normalMap: waterNormalMap,
+      normalScale: new THREE.Vector2(0.42, 0.42),
+      roughness: 0.07,
+      metalness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      ior: 1.333,
+      reflectivity: 0.95,
+      envMapIntensity: 1.6,
     }),
+    waterNormalMap,
     foliageOlive: new THREE.MeshStandardMaterial({
       color: '#5a6845',
       roughness: 0.9,
       metalness: 0.0,
+      envMapIntensity: 0.7,
     }),
     foliageCypress: new THREE.MeshStandardMaterial({
       color: '#34472d',
       roughness: 0.92,
       metalness: 0.0,
+      envMapIntensity: 0.65,
+    }),
+    scrubBush: new THREE.MeshStandardMaterial({
+      color: '#6b7048',
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.6,
     }),
     plinthWood: new THREE.MeshStandardMaterial({
       color: '#241e18',
@@ -223,24 +266,24 @@ export function createMuseumMaterials(
       color: '#dcd0b8',
       map: bedrock.map,
       normalMap: bedrock.normalMap,
-      normalScale: new THREE.Vector2(1.35, 1.35),
+      normalScale: new THREE.Vector2(1.4, 1.4),
       roughness: 0.94,
       metalness: 0.0,
     }),
     sanctuaryInterior: new THREE.MeshStandardMaterial({
-      color: '#e6c278',
-      emissive: '#3a280a',
-      emissiveIntensity: 0.16,
+      color: '#e8c47a',
+      emissive: '#3d2a0a',
+      emissiveIntensity: 0.18,
       map: gold.map,
       normalMap: gold.normalMap,
       normalScale: new THREE.Vector2(0.45, 0.45),
-      roughness: 0.42,
-      metalness: 0.42,
+      roughness: 0.4,
+      metalness: 0.45,
       side: THREE.DoubleSide,
       clippingPlanes,
     }),
     darkRecess: new THREE.MeshStandardMaterial({
-      color: '#1f1914',
+      color: '#191410',
       roughness: 0.96,
       metalness: 0.02,
       clippingPlanes,
@@ -266,11 +309,24 @@ export function createMuseumMaterials(
       metalness: 0.08,
       side: THREE.DoubleSide,
     }),
+    // HDR emissive fire embers triggering subtle Bloom
     emberGlow: new THREE.MeshStandardMaterial({
-      color: '#d9531e',
-      emissive: '#ff5e1a',
-      emissiveIntensity: 1.4,
-      roughness: 0.7,
+      color: '#ff6e26',
+      emissive: '#ff5514',
+      emissiveIntensity: 2.8,
+      roughness: 0.5,
+      toneMapped: false,
+    }),
+    linenAwning: new THREE.MeshStandardMaterial({
+      color: '#dfd0b4',
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    pilgrimRobe: new THREE.MeshStandardMaterial({
+      color: '#e6dcc8',
+      roughness: 0.92,
+      metalness: 0.0,
     }),
   };
 }

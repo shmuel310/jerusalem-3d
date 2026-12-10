@@ -17,6 +17,7 @@ import { buildSanctuaryGroup } from '../builders/sanctuary';
 import { buildCityWallsGroup } from '../builders/cityWalls';
 import { buildHeroLandmarksGroup } from '../builders/heroLandmarks';
 import { buildCityFabricGroup } from '../builders/cityFabric';
+import { CinematicAtmosphere } from './CinematicAtmosphere';
 import { LANDMARKS } from '../data/landmarks';
 import { PASSION_STAGES, VIA_DOLOROSA_TRADITIONAL } from '../data/routes';
 import { useAppStore } from '../store/useAppStore';
@@ -43,11 +44,15 @@ function BedrockTerrainAndPlinth({
       const y = getTerrainY(x, z);
       pos.setY(i, y);
 
+      // Photorealistic Judean geology: pale limestone strata on steep ridges,
+      // warm Mediterranean terra rossa in valleys, subtle dry olive-scrub tint on eastern hills
       const elevT = Math.max(0, Math.min(1, (y + 125) / 205));
-      const slope = Math.min(1, getTerrainSlope(x, z, 5.0) * 1.4);
-      const r = 0.78 + elevT * 0.13 + slope * 0.08;
-      const g = 0.72 + elevT * 0.14 + slope * 0.07;
-      const b = 0.61 + elevT * 0.14 + slope * 0.07;
+      const slope = Math.min(1, getTerrainSlope(x, z, 5.0) * 1.55);
+      const eastScrub = x > 220 ? Math.min(1, (x - 220) / 360) * (1 - slope * 0.7) : 0;
+
+      const r = 0.76 + elevT * 0.14 + slope * 0.09 - eastScrub * 0.08;
+      const g = 0.71 + elevT * 0.14 + slope * 0.08 - eastScrub * 0.02;
+      const b = 0.59 + elevT * 0.14 + slope * 0.08 - eastScrub * 0.1;
       col.setRGB(Math.min(1, r), Math.min(1, g), Math.min(1, b));
       colors[i * 3] = col.r;
       colors[i * 3 + 1] = col.g;
@@ -61,7 +66,6 @@ function BedrockTerrainAndPlinth({
   return (
     <group name="TerrainAndMuseumPlinth">
       <mesh geometry={terrainGeom} material={terrainMat} receiveShadow />
-      {/* Chamfered Museum Plinth Base (Israel Museum Holyland Model framing) */}
       <mesh position={[0, -210, 0]} material={plinthMat} receiveShadow>
         <boxGeometry args={[WORLD_EXTENT_X + 60, 150, WORLD_EXTENT_Z + 60]} />
       </mesh>
@@ -80,6 +84,14 @@ function ArchitecturalModel() {
     () => createMuseumMaterials(showCutaway ? [clippingPlane] : [], maxAnisotropy),
     [showCutaway, clippingPlane, maxAnisotropy],
   );
+
+  // Smoothly animate 4K normal-mapped water ripples across all Jerusalem pools
+  useFrame((_, delta) => {
+    if (materials.waterNormalMap) {
+      materials.waterNormalMap.offset.x = (materials.waterNormalMap.offset.x + delta * 0.018) % 1;
+      materials.waterNormalMap.offset.y = (materials.waterNormalMap.offset.y + delta * 0.012) % 1;
+    }
+  });
 
   const templeMount = useMemo(
     () => buildTempleMountGroup(materials, { showRoofs }),
@@ -198,7 +210,7 @@ function PassionRouteRibbon() {
       {activePoints.length >= 1 && (
         <mesh position={activePoints[activePoints.length - 1]}>
           <sphereGeometry args={[9, 16, 16]} />
-          <meshStandardMaterial color="#f4a261" emissive="#e63946" emissiveIntensity={0.85} />
+          <meshStandardMaterial color="#f4a261" emissive="#e63946" emissiveIntensity={1.6} toneMapped={false} />
         </mesh>
       )}
       {showViaDolorosa && (
@@ -241,7 +253,7 @@ function LandmarkPins() {
               type="button"
               onClick={() =>
                 selectLandmark(lm.id, {
-                  position: [x + 170, y + 105, z + 170],
+                  position: [x + 165, y + 95, z + 165],
                   target: [x, y - 10, z],
                 })
               }
@@ -298,8 +310,8 @@ function CameraController() {
       makeDefault
       enableDamping
       dampingFactor={0.07}
-      maxPolarAngle={Math.PI / 2 - 0.03}
-      minDistance={25}
+      maxPolarAngle={Math.PI / 2 - 0.025}
+      minDistance={22}
       maxDistance={1900}
       target={[-120, 15, 60]}
     />
@@ -312,57 +324,50 @@ function DynamicSolarLighting() {
   const isNight = hour < 5.6 || hour > 18.8;
   const isDawnDusk = (hour >= 5.6 && hour <= 7.4) || (hour >= 16.8 && hour <= 18.8);
 
-  const skyColor = isNight ? '#111724' : isDawnDusk ? '#523b2c' : '#2d333d';
-  const sunColor = isNight ? '#8ba5d6' : isDawnDusk ? '#ffbe7d' : '#fff3dc';
-  const sunIntensity = isNight ? 0.65 : isDawnDusk ? 2.15 : 2.55;
-  const hemiIntensity = isNight ? 0.45 : 0.85;
-  const bounceIntensity = isNight ? 0.18 : 0.5;
+  const sunColor = isNight ? '#7fa2db' : isDawnDusk ? '#ffba73' : '#fff4e0';
+  const sunIntensity = isNight ? 0.5 : isDawnDusk ? 2.4 : 2.85;
+  const hemiIntensity = isNight ? 0.38 : 0.72;
+  const bounceIntensity = isNight ? 0.16 : 0.45;
 
   return (
     <>
-      <color attach="background" args={[skyColor]} />
-      <fog attach="fog" args={[skyColor, 1650, 3600]} />
-
-      {/* Full-hemisphere sunlit Mediterranean IBL dome so gold, bronze & marble gleam photographically */}
+      {/* Full-hemisphere sunlit Mediterranean IBL dome for realistic reflections on gold, marble & water */}
       <Environment resolution={256} frames={1}>
-        {/* Bright sunlit sky zenith */}
         <mesh scale={100}>
           <sphereGeometry args={[1, 24, 16]} />
           <meshBasicMaterial
-            color={isNight ? '#1b263b' : isDawnDusk ? '#f4c794' : '#e8eff7'}
+            color={isNight ? '#162138' : isDawnDusk ? '#f0be8c' : '#cde0f5'}
             side={THREE.BackSide}
           />
         </mesh>
-        {/* Warm sunlit golden overhead ring */}
         <Lightformer
           form="ring"
-          intensity={isNight ? 0.8 : 2.6}
-          color={isDawnDusk ? '#ffd59e' : '#fff8e8'}
+          intensity={isNight ? 0.7 : 2.8}
+          color={isDawnDusk ? '#ffd296' : '#fff8e8'}
           scale={[60, 60, 1]}
           position={[0, 30, 0]}
           rotation={[Math.PI / 2, 0, 0]}
         />
-        {/* Sun disk reflection highlight */}
         <Lightformer
           form="circle"
-          intensity={isNight ? 0.5 : 4.2}
+          intensity={isNight ? 0.4 : 5.0}
           color="#fff4d2"
           scale={18}
           position={[28, 18, 22]}
           target={[0, 0, 0]}
         />
-        {/* Warm Jerusalem limestone ground bounce hemisphere */}
         <Lightformer
           form="rect"
-          intensity={isNight ? 0.25 : 1.5}
-          color="#ebd8b7"
+          intensity={isNight ? 0.25 : 1.6}
+          color="#e8d2ad"
           scale={[80, 80, 1]}
           position={[0, -25, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
         />
       </Environment>
 
-      <hemisphereLight args={['#eef4fc', '#6b5a45', hemiIntensity]} />
+      {/* Cool Mediterranean azure sky zenith vs warm ochre ground bounce */}
+      <hemisphereLight args={['#c8dff5', '#6e5a42', hemiIntensity]} />
 
       {/* Primary 4K-Shadow Solar Key Light */}
       <directionalLight
@@ -382,11 +387,11 @@ function DynamicSolarLighting() {
         shadow-normalBias={0.35}
       />
 
-      {/* Warm Limestone Sky Bounce Fill Light */}
+      {/* Warm Limestone Indirect Bounce Fill Light */}
       <directionalLight
         position={[-sunPos[0] * 0.6, 260, -sunPos[2] * 0.6]}
         intensity={bounceIntensity}
-        color="#dfd0b8"
+        color="#e2d1b6"
       />
     </>
   );
@@ -398,12 +403,12 @@ export const JerusalemScene: React.FC = () => {
       shadows="percentage"
       dpr={[1, 2]}
       gl={{
-        antialias: true,
+        antialias: false, // Handled cleanly by EffectComposer MSAA (multisampling=4)
+        powerPreference: 'high-performance',
         localClippingEnabled: true,
-        toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.06,
+        toneMapping: THREE.NoToneMapping, // ACES Filmic applied inside EffectComposer
       }}
-      camera={{ position: [740, 480, 760], fov: 42, near: 2, far: 5800 }}
+      camera={{ position: [740, 480, 760], fov: 42, near: 2, far: 6200 }}
       className="h-full w-full"
     >
       <DynamicSolarLighting />
@@ -411,6 +416,7 @@ export const JerusalemScene: React.FC = () => {
       <ScholarlyOverlays />
       <PassionRouteRibbon />
       <LandmarkPins />
+      <CinematicAtmosphere />
       <CameraController />
     </Canvas>
   );
