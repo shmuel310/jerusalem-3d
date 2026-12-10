@@ -1,15 +1,16 @@
 {
   "name": "jerusalem-3d-second-temple",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Museum-grade 3D architectural model of Second Temple Jerusalem (c. AD 30-33) with bilingual EN/zh-Hant UI and Jesus' Last Day route reconstruction.",
+  "description": "Museum-grade 4K PBR 3D architectural model of Second Temple Jerusalem (c. AD 30-33) with high-res bedrock terrain, zero-sinking foundations, bilingual EN/zh-Hant UI, and Jesus' Last Day route reconstruction.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "verify": "npx tsx scripts/verify-geometry.ts",
-    "heightmap": "python3 scripts/build-heightmap.py"
+    "heightmap": "python3 scripts/build-heightmap.py",
+    "textures": "python3 scripts/generate-4k-textures.py"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",

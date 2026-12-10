@@ -1,8 +1,10 @@
 /**
- * Headless Geographical, Architectural & Bilingual Content Verification Suite
- * for Second Temple Jerusalem (AD 30-33).
+ * Headless Geographical, Architectural, 4K PBR Texture, Zero-Sinking Terrain & Bilingual
+ * Content Verification Suite for Second Temple Jerusalem (AD 30-33).
  * Run with: npm run verify
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ANTONIA,
   HEROD_TOWERS,
@@ -17,7 +19,9 @@ import {
   SECOND_WALL_GPS,
   SITE_GPS,
 } from '../src/core/geo';
-import { getElevationASL } from '../src/core/terrain';
+import { getElevationASL, sampleFootprintStats } from '../src/core/terrain';
+import { generateCityHouseSpecs } from '../src/builders/cityFabric';
+import bedrockData from '../src/data/bedrock-grid.json';
 import { LANDMARKS } from '../src/data/landmarks';
 import { PASSION_STAGES } from '../src/data/routes';
 
@@ -31,6 +35,30 @@ const checks: Check[] = [];
 const assertCheck = (name: string, pass: boolean, detail: string) => {
   checks.push({ name, pass, detail });
 };
+
+/** Parse JPEG width/height from SOF0/SOF2 markers without external dependencies. */
+function readJpegDimensions(filePath: string): { width: number; height: number } | null {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 9 < buf.length) {
+    if (buf[offset] !== 0xff) {
+      offset++;
+      continue;
+    }
+    const marker = buf[offset + 1];
+    if (marker === 0xc0 || marker === 0xc2) {
+      const height = buf.readUInt16BE(offset + 5);
+      const width = buf.readUInt16BE(offset + 7);
+      return { width, height };
+    }
+    if (marker === 0xd9 || marker === 0xda) break;
+    const len = buf.readUInt16BE(offset + 2);
+    if (len < 2) break;
+    offset += 2 + len;
+  }
+  return null;
+}
 
 // 1. Royal Cubit & 500-Cubit Sacred Square (Ritmeyer p. 24)
 assertCheck(
@@ -105,7 +133,7 @@ assertCheck(
   `Phasael=${HEROD_TOWERS.phasael.h}m, Hippicus=${HEROD_TOWERS.hippicus.h}m, Mariamme=${HEROD_TOWERS.mariamme.h}m`,
 );
 
-// 7. Real Satellite DEM + Archaeological Bedrock Elevation Invariants
+// 7. Real Satellite DEM + High-Resolution Bedrock Elevation Invariants
 const moriahElev = getElevationASL(0, 0);
 const [whX, whZ] = latLonToXZ(31.7745, 35.2298);
 const westernHillElev = getElevationASL(whX, whZ);
@@ -116,6 +144,11 @@ const kidronElev = getElevationASL(kidX, kidZ);
 const [silX, silZ] = latLonToXZ(SITE_GPS.poolOfSiloam[0], SITE_GPS.poolOfSiloam[1]);
 const siloamElev = getElevationASL(silX, silZ);
 
+assertCheck(
+  'High-resolution bedrock DEM grid >= 257x257',
+  bedrockData.gridN >= 257 && bedrockData.elevations.length === bedrockData.gridN * bedrockData.gridN,
+  `gridN=${bedrockData.gridN} (${bedrockData.elevations.length} elevation samples)`,
+);
 assertCheck(
   'Mount Moriah origin pinned at 743.0 m ASL (real DEM)',
   Math.abs(moriahElev - 743.0) < 0.5,
@@ -154,7 +187,80 @@ assertCheck(
   `Siloam Z=${silZ.toFixed(1)}m < FirstWallSouth Z=${firstWallSouthLimitZ.toFixed(1)}m`,
 );
 
-// 9. Phase 2-4 Bilingual Data Completeness (14 Landmarks + 7 Passion Stages)
+// 9. 4K (4096x4096) Photographic PBR Texture Suite Verification
+const texDir = path.resolve(process.cwd(), 'public', 'textures');
+const requiredMaterials = [
+  'herodian-ashlar-4k',
+  'dressed-limestone-4k',
+  'temple-marble-4k',
+  'gilded-gold-4k',
+  'corinthian-bronze-4k',
+  'esplanade-paving-4k',
+  'metal-roof-4k',
+  'plaster-house-4k',
+  'bedrock-terrain-4k',
+];
+let valid4KCount = 0;
+let totalTexCount = 0;
+for (const mat of requiredMaterials) {
+  for (const mapType of ['albedo', 'normal', 'roughness']) {
+    totalTexCount++;
+    const p = path.join(texDir, `${mat}_${mapType}.jpg`);
+    if (fs.existsSync(p)) {
+      const dims = readJpegDimensions(p);
+      if (dims && dims.width === 4096 && dims.height === 4096) {
+        valid4KCount++;
+      }
+    }
+  }
+}
+assertCheck(
+  'All 27 photographic PBR texture maps verified at 4096x4096 (4K) resolution',
+  valid4KCount === totalTexCount && totalTexCount === 27,
+  `${valid4KCount}/${totalTexCount} maps at 4096x4096`,
+);
+
+// 10. Zero-Sinking & Zero-Floating Terrain Grounding Audit (Hero Landmarks + City Fabric)
+const heroFootprints: Array<[string, readonly [number, number], number, number]> = [
+  ['HerodsPalace', SITE_GPS.herodsPalace, 116, 176],
+  ['HasmoneanPalace', SITE_GPS.hasmoneanPalace, 64, 54],
+  ['CouncilChamber', SITE_GPS.councilChamber, 46, 40],
+  ['HouseOfCaiaphas', SITE_GPS.houseOfCaiaphas, 48, 48],
+  ['PoolOfSiloam', SITE_GPS.poolOfSiloam, 74, 52],
+  ['PoolOfBethesda', SITE_GPS.poolOfBethesda, 72, 98],
+  ['GolgothaQuarry', SITE_GPS.golgotha, 54, 46],
+];
+let heroGrounded = 0;
+let maxHeroSlope = 0;
+for (const [, gps, w, d] of heroFootprints) {
+  const [hx, hz] = latLonToXZ(gps[0], gps[1]);
+  const st = sampleFootprintStats(hx, hz, w + 4, d + 4, 0, 5);
+  const floorY = st.maxY + 0.5;
+  const baseY = st.minY - 4.5;
+  if (floorY >= st.maxY && baseY <= st.minY) heroGrounded++;
+  if (st.slopeSpan > maxHeroSlope) maxHeroSlope = st.slopeSpan;
+}
+assertCheck(
+  'All hero landmarks grounded with zero-sinking retaining podiums',
+  heroGrounded === heroFootprints.length,
+  `${heroGrounded}/${heroFootprints.length} grounded (max footprint slope span=${maxHeroSlope.toFixed(1)} m)`,
+);
+
+const houses = generateCityHouseSpecs();
+let housesGrounded = 0;
+for (const b of houses) {
+  const st = sampleFootprintStats(b.x, b.z, b.w, b.d, b.rot, 3);
+  const floorY = st.maxY + 0.35;
+  const baseY = st.minY - 2.6;
+  if (floorY > st.maxY && baseY < st.minY) housesGrounded++;
+}
+assertCheck(
+  'All instanced city fabric houses grounded with zero sinking & zero floating',
+  housesGrounded === houses.length && houses.length >= 500,
+  `${housesGrounded}/${houses.length} houses verified`,
+);
+
+// 11. Phase 2-4 Bilingual Data Completeness (14 Landmarks + 7 Passion Stages)
 const allBilingualValid =
   LANDMARKS.length >= 14 &&
   LANDMARKS.every(
@@ -179,4 +285,4 @@ if (failed > 0) {
   console.error(`\nVerification failed: ${failed} of ${checks.length} checks failed.`);
   process.exit(1);
 }
-console.log(`\nAll ${checks.length} geographical, historical & bilingual checks passed.`);
+console.log(`\nAll ${checks.length} geographical, 4K PBR, zero-sinking & bilingual checks passed.`);

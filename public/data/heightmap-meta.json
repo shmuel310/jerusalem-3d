@@ -1,9 +1,9 @@
 {
-  "size": 256,
-  "extentX": 2200.0,
-  "extentZ": 2000.0,
-  "minElev": 620.0,
-  "maxElev": 830.0,
+  "size": 257,
+  "extentX": 2400.0,
+  "extentZ": 2200.0,
+  "minElev": 609.74,
+  "maxElev": 822.08,
   "originElev": 743.0,
-  "source": "Procedural 1st-century AD bedrock reconstruction grounded in Ritmeyer (2015, pp. 11-13) and Notley (2015)."
+  "source": "AWS Terrarium Satellite DEM (z=14, Copernicus/SRTM) 257x257 high-res bedrock grid with 1st-century archaeological valley corrections (Ritmeyer 2015 pp. 11-13; Warren 1867-70)."
 }

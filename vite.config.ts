@@ -8,6 +8,15 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'three-core': ['three'],
+          'r3f-drei': ['@react-three/fiber', '@react-three/drei'],
+          'react-vendor': ['react', 'react-dom', 'zustand'],
+        },
+      },
+    },
   },
 });

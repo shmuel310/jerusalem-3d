@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, OrbitControls } from '@react-three/drei';
+import { Environment, Html, Lightformer, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../core/constants';
 import { latLonToXZ, MODERN_OTTOMAN_WALL_GPS } from '../core/geo';
 import { createMuseumMaterials } from '../core/materials';
-import { getTerrainY } from '../core/terrain';
+import { getTerrainSlope, getTerrainY } from '../core/terrain';
 import { buildTempleMountGroup } from '../builders/templeMount';
 import { buildSanctuaryGroup } from '../builders/sanctuary';
 import { buildCityWallsGroup } from '../builders/cityWalls';
@@ -29,7 +29,9 @@ function BedrockTerrainAndPlinth({
   plinthMat: THREE.MeshStandardMaterial;
 }) {
   const terrainGeom = useMemo(() => {
-    const segs = 128;
+    // High-resolution 384x384 terrain mesh (~6.25 m vertex spacing, 294,912 triangles)
+    // eliminates terrain faceting and prevents hillsides from cutting into building footprints.
+    const segs = 384;
     const geom = new THREE.PlaneGeometry(WORLD_EXTENT_X, WORLD_EXTENT_Z, segs, segs);
     geom.rotateX(-Math.PI / 2);
 
@@ -43,9 +45,14 @@ function BedrockTerrainAndPlinth({
       const y = getTerrainY(x, z);
       pos.setY(i, y);
 
-      // Subtle museum-model coloration: warmer ochre in deep valleys, pale limestone on ridges
-      const t = Math.max(0, Math.min(1, (y + 115) / 180));
-      col.setRGB(0.71 + t * 0.16, 0.65 + t * 0.17, 0.53 + t * 0.15);
+      // Elevation + slope-aware Judean geology coloration blended with 4K bedrock PBR map:
+      // steep slopes reveal pale Judean limestone rock; valley troughs carry warm terra rossa earth
+      const elevT = Math.max(0, Math.min(1, (y + 125) / 205));
+      const slope = Math.min(1, getTerrainSlope(x, z, 5.0) * 1.45);
+      const r = 0.78 + elevT * 0.14 + slope * 0.08;
+      const g = 0.73 + elevT * 0.15 + slope * 0.08;
+      const b = 0.62 + elevT * 0.15 + slope * 0.09;
+      col.setRGB(Math.min(1, r), Math.min(1, g), Math.min(1, b));
       colors[i * 3] = col.r;
       colors[i * 3 + 1] = col.g;
       colors[i * 3 + 2] = col.b;
@@ -59,8 +66,8 @@ function BedrockTerrainAndPlinth({
     <group name="TerrainAndMuseumPlinth">
       <mesh geometry={terrainGeom} material={terrainMat} receiveShadow />
       {/* Chamfered Museum Plinth Base (Israel Museum Holyland Model framing) */}
-      <mesh position={[0, -195, 0]} material={plinthMat} receiveShadow>
-        <boxGeometry args={[WORLD_EXTENT_X + 60, 140, WORLD_EXTENT_Z + 60]} />
+      <mesh position={[0, -210, 0]} material={plinthMat} receiveShadow>
+        <boxGeometry args={[WORLD_EXTENT_X + 60, 150, WORLD_EXTENT_Z + 60]} />
       </mesh>
     </group>
   );
@@ -69,11 +76,13 @@ function BedrockTerrainAndPlinth({
 function ArchitecturalModel() {
   const showRoofs = useAppStore((s) => s.showRoofs);
   const showCutaway = useAppStore((s) => s.showCutaway);
+  const { gl } = useThree();
 
+  const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
   const clippingPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), []);
   const materials = useMemo(
-    () => createMuseumMaterials(showCutaway ? [clippingPlane] : []),
-    [showCutaway, clippingPlane],
+    () => createMuseumMaterials(showCutaway ? [clippingPlane] : [], maxAnisotropy),
+    [showCutaway, clippingPlane, maxAnisotropy],
   );
 
   const templeMount = useMemo(
@@ -164,7 +173,7 @@ function PassionRouteRibbon() {
     const pts: Array<[number, number, number]> = [];
     for (let i = 0; i <= activeStage && i < PASSION_STAGES.length; i++) {
       for (const [x, z] of PASSION_STAGES[i].waypoints) {
-        const y = getTerrainY(x, z) + 20;
+        const y = getTerrainY(x, z) + 22;
         const last = pts[pts.length - 1];
         if (!last || Math.hypot(last[0] - x, last[2] - z) > 2) {
           pts.push([x, y, z]);
@@ -178,7 +187,7 @@ function PassionRouteRibbon() {
     () =>
       VIA_DOLOROSA_TRADITIONAL.map(([x, z]): [number, number, number] => [
         x,
-        getTerrainY(x, z) + 28,
+        getTerrainY(x, z) + 30,
         z,
       ]),
     [],
@@ -229,7 +238,7 @@ function LandmarkPins() {
     <group>
       {visibleLandmarks.map((lm) => {
         const [x, z] = lm.position;
-        const y = getTerrainY(x, z) + (lm.yOffset ?? 22);
+        const y = getTerrainY(x, z) + (lm.yOffset ?? 24);
         const isSelected = selectedId === lm.id;
         return (
           <Html key={lm.id} position={[x, y, z]} center distanceFactor={680} zIndexRange={[10, 0]}>
@@ -237,7 +246,7 @@ function LandmarkPins() {
               type="button"
               onClick={() =>
                 selectLandmark(lm.id, {
-                  position: [x + 200, y + 130, z + 200],
+                  position: [x + 170, y + 105, z + 170],
                   target: [x, y - 10, z],
                 })
               }
@@ -294,8 +303,8 @@ function CameraController() {
       makeDefault
       enableDamping
       dampingFactor={0.07}
-      maxPolarAngle={Math.PI / 2 - 0.04}
-      minDistance={55}
+      maxPolarAngle={Math.PI / 2 - 0.03}
+      minDistance={28}
       maxDistance={1900}
       target={[-120, 15, 60]}
     />
@@ -308,30 +317,70 @@ function DynamicSolarLighting() {
   const isNight = hour < 5.6 || hour > 18.8;
   const isDawnDusk = (hour >= 5.6 && hour <= 7.4) || (hour >= 16.8 && hour <= 18.8);
 
-  const skyColor = isNight ? '#111622' : isDawnDusk ? '#3b2d26' : '#1e2126';
-  const sunColor = isNight ? '#8ba5d6' : isDawnDusk ? '#ffbe82' : '#fff4df';
-  const sunIntensity = isNight ? 0.55 : isDawnDusk ? 1.55 : 2.15;
-  const hemiIntensity = isNight ? 0.4 : 0.72;
+  const skyColor = isNight ? '#101520' : isDawnDusk ? '#4a3428' : '#262b33';
+  const sunColor = isNight ? '#8ba5d6' : isDawnDusk ? '#ffc082' : '#fff5e4';
+  const sunIntensity = isNight ? 0.6 : isDawnDusk ? 1.85 : 2.35;
+  const hemiIntensity = isNight ? 0.42 : 0.78;
+  const bounceIntensity = isNight ? 0.15 : 0.42;
 
   return (
     <>
       <color attach="background" args={[skyColor]} />
-      <fog attach="fog" args={[skyColor, 1450, 3200]} />
-      <hemisphereLight args={['#f6efe2', '#4c4338', hemiIntensity]} />
+      <fog attach="fog" args={[skyColor, 1550, 3400]} />
+
+      {/* Offline procedural Mediterranean IBL so gilded gold, bronze & marble reflect photographically */}
+      <Environment resolution={256} frames={1}>
+        <Lightformer
+          form="ring"
+          intensity={isNight ? 0.6 : 1.8}
+          color={isDawnDusk ? '#ffd2a1' : '#fff7eb'}
+          scale={[40, 40, 1]}
+          position={[0, 18, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={isNight ? 0.3 : 1.2}
+          color="#f7dfc0"
+          scale={[30, 10, 1]}
+          position={[20, 6, 15]}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.55}
+          color="#a8c0d8"
+          scale={[30, 10, 1]}
+          position={[-20, 8, -15]}
+          target={[0, 0, 0]}
+        />
+      </Environment>
+
+      <hemisphereLight args={['#f8f1e5', '#5a4e3f', hemiIntensity]} />
+
+      {/* Primary 4K-Shadow Solar Key Light */}
       <directionalLight
-        position={[sunPos[0], Math.max(150, sunPos[1]), sunPos[2]]}
+        position={[sunPos[0], Math.max(160, sunPos[1]), sunPos[2]]}
         intensity={sunIntensity}
         color={sunColor}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={4096}
+        shadow-mapSize-height={4096}
         shadow-camera-left={-1050}
         shadow-camera-right={1050}
         shadow-camera-top={1050}
         shadow-camera-bottom={-1050}
         shadow-camera-near={100}
-        shadow-camera-far={2500}
-        shadow-bias={-0.0005}
+        shadow-camera-far={2600}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.35}
+      />
+
+      {/* Warm Limestone Sky Bounce Fill Light */}
+      <directionalLight
+        position={[-sunPos[0] * 0.6, 260, -sunPos[2] * 0.6]}
+        intensity={bounceIntensity}
+        color="#d8c8b0"
       />
     </>
   );
@@ -340,9 +389,15 @@ function DynamicSolarLighting() {
 export const JerusalemScene: React.FC = () => {
   return (
     <Canvas
-      shadows
-      gl={{ antialias: true, localClippingEnabled: true, toneMapping: THREE.ACESFilmicToneMapping }}
-      camera={{ position: [740, 480, 760], fov: 42, near: 2, far: 5500 }}
+      shadows="percentage"
+      dpr={[1, 2]}
+      gl={{
+        antialias: true,
+        localClippingEnabled: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.08,
+      }}
+      camera={{ position: [740, 480, 760], fov: 42, near: 2, far: 5800 }}
       className="h-full w-full"
     >
       <DynamicSolarLighting />

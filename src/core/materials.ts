@@ -12,176 +12,258 @@ export interface MuseumMaterialSet {
   bedrockTerrain: THREE.MeshStandardMaterial;
   waterPool: THREE.MeshStandardMaterial;
   foliageOlive: THREE.MeshStandardMaterial;
+  foliageCypress: THREE.MeshStandardMaterial;
   plinthWood: THREE.MeshStandardMaterial;
   quarryStone: THREE.MeshStandardMaterial;
   sanctuaryInterior: THREE.MeshStandardMaterial;
+  darkRecess: THREE.MeshStandardMaterial;
+  cedarWood: THREE.MeshStandardMaterial;
+  terraceStone: THREE.MeshStandardMaterial;
+  veilRoyal: THREE.MeshStandardMaterial;
+  emberGlow: THREE.MeshStandardMaterial;
 }
 
-function createAshlarCanvasTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.fillStyle = '#d9ccb2';
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Herodian drafted-margin ashlar with diminishing courses (bottom larger -> top smaller)
-  const courseHeights = [64, 58, 54, 50, 48, 44, 42, 40, 38, 38, 36];
-  let y = 512;
-  courseHeights.forEach((h, rowIdx) => {
-    y -= h;
-    const cols = 4 + (rowIdx % 2);
-    const w = 512 / cols;
-    const offset = (rowIdx % 2) * (w * 0.5);
-
-    for (let c = -1; c <= cols; c++) {
-      const x = c * w + offset;
-      const hash = Math.sin(rowIdx * 127.1 + c * 311.7) * 43758.5453;
-      const tone = (hash - Math.floor(hash) - 0.5) * 16;
-      const r = Math.min(240, Math.max(185, 220 + tone));
-      const g = Math.min(228, Math.max(172, 206 + tone * 0.9));
-      const b = Math.min(204, Math.max(145, 178 + tone * 0.8));
-
-      // Drafted border
-      ctx.fillStyle = `rgb(${r - 12}, ${g - 12}, ${b - 10})`;
-      ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-      // Raised flat boss
-      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-      ctx.fillRect(x + 6, y + 5, w - 12, h - 10);
-      // Mortar joint
-      ctx.strokeStyle = 'rgba(90, 76, 56, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    }
-  });
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+interface PBRTriplet {
+  map: THREE.Texture | null;
+  normalMap: THREE.Texture | null;
+  roughnessMap: THREE.Texture | null;
 }
 
-function createPavingCanvasTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
+const textureCache = new Map<string, THREE.Texture>();
 
-  ctx.fillStyle = '#e6dcc8';
-  ctx.fillRect(0, 0, 512, 512);
-
-  const step = 32;
-  for (let y = 0; y < 512; y += step) {
-    for (let x = 0; x < 512; x += step) {
-      const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-      const v = (hash - Math.floor(hash) - 0.5) * 12;
-      ctx.fillStyle = `rgb(${232 + v}, ${222 + v}, ${201 + v})`;
-      ctx.fillRect(x + 1, y + 1, step - 2, step - 2);
-    }
+function getTextureBaseUrl(): string {
+  try {
+    const base = (import.meta as unknown as { env?: { BASE_URL?: string } })?.env?.BASE_URL ?? './';
+    return base.endsWith('/') ? `${base}textures/` : `${base}/textures/`;
+  } catch {
+    return './textures/';
   }
+}
 
-  const tex = new THREE.CanvasTexture(canvas);
+function loadCachedTexture(
+  url: string,
+  repeatX: number,
+  repeatY: number,
+  isColor: boolean,
+  anisotropy: number,
+): THREE.Texture | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  const cacheKey = `${url}|${repeatX}|${repeatY}|${isColor ? 'srgb' : 'lin'}|${anisotropy}`;
+  const existing = textureCache.get(cacheKey);
+  if (existing) return existing;
+
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(14, 18);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = Math.max(1, Math.min(16, anisotropy));
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  textureCache.set(cacheKey, tex);
   return tex;
+}
+
+function load4KPBRTriplet(
+  name: string,
+  repeatX: number,
+  repeatY: number,
+  anisotropy: number,
+): PBRTriplet {
+  const base = getTextureBaseUrl();
+  return {
+    map: loadCachedTexture(`${base}${name}_albedo.jpg`, repeatX, repeatY, true, anisotropy),
+    normalMap: loadCachedTexture(`${base}${name}_normal.jpg`, repeatX, repeatY, false, anisotropy),
+    roughnessMap: loadCachedTexture(
+      `${base}${name}_roughness.jpg`,
+      repeatX,
+      repeatY,
+      false,
+      anisotropy,
+    ),
+  };
 }
 
 /**
- * Builds the museum-grade Holyland Model material palette.
+ * Builds the 4K-ready photographic PBR material suite for Second Temple Jerusalem.
+ * All 9 primary architectural & geological materials use seamless 4096x4096 Albedo,
+ * Normal, and Roughness maps with anisotropic filtering.
  * Strictly avoids red terracotta roof tiles on the Royal Stoa (Ritmeyer p. 69; Notley p. 89).
  */
-export function createMuseumMaterials(clippingPlanes: THREE.Plane[] = []): MuseumMaterialSet {
-  const ashlarMap = createAshlarCanvasTexture();
-  const pavingMap = createPavingCanvasTexture();
+export function createMuseumMaterials(
+  clippingPlanes: THREE.Plane[] = [],
+  anisotropy = 16,
+): MuseumMaterialSet {
+  const ashlar = load4KPBRTriplet('herodian-ashlar-4k', 4, 2, anisotropy);
+  const dressed = load4KPBRTriplet('dressed-limestone-4k', 3, 2, anisotropy);
+  const marble = load4KPBRTriplet('temple-marble-4k', 2, 2, anisotropy);
+  const gold = load4KPBRTriplet('gilded-gold-4k', 2, 2, anisotropy);
+  const bronze = load4KPBRTriplet('corinthian-bronze-4k', 2, 2, anisotropy);
+  const paving = load4KPBRTriplet('esplanade-paving-4k', 12, 16, anisotropy);
+  const metalRoofTex = load4KPBRTriplet('metal-roof-4k', 8, 2, anisotropy);
+  const plaster = load4KPBRTriplet('plaster-house-4k', 1.5, 1.5, anisotropy);
+  const bedrock = load4KPBRTriplet('bedrock-terrain-4k', 32, 32, anisotropy);
+  const terraceTex = load4KPBRTriplet('herodian-ashlar-4k', 2, 1, anisotropy);
 
   return {
     ashlarWall: new THREE.MeshStandardMaterial({
-      color: '#dfd2b8',
-      map: ashlarMap,
-      roughness: 0.86,
-      metalness: 0.02,
+      color: '#f2eadb',
+      map: ashlar.map,
+      normalMap: ashlar.normalMap,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: ashlar.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.03,
     }),
     dressedLimestone: new THREE.MeshStandardMaterial({
-      color: '#e6dbc5',
-      roughness: 0.8,
+      color: '#f5efe2',
+      map: dressed.map,
+      normalMap: dressed.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: dressed.roughnessMap,
+      roughness: 0.86,
       metalness: 0.03,
       clippingPlanes,
     }),
     marbleWhite: new THREE.MeshStandardMaterial({
-      color: '#f5f0e5',
+      color: '#fcfaf5',
+      map: marble.map,
+      normalMap: marble.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: marble.roughnessMap,
       roughness: 0.42,
-      metalness: 0.05,
+      metalness: 0.06,
       clippingPlanes,
     }),
     gildedGold: new THREE.MeshStandardMaterial({
-      color: '#d8b24c',
-      roughness: 0.26,
-      metalness: 0.88,
+      color: '#f0cb66',
+      map: gold.map,
+      normalMap: gold.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: gold.roughnessMap,
+      roughness: 0.34,
+      metalness: 0.92,
       clippingPlanes,
     }),
     corinthianBronze: new THREE.MeshStandardMaterial({
-      color: '#9c7848',
-      roughness: 0.35,
-      metalness: 0.78,
+      color: '#c2965a',
+      map: bronze.map,
+      normalMap: bronze.normalMap,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: bronze.roughnessMap,
+      roughness: 0.44,
+      metalness: 0.82,
       clippingPlanes,
     }),
-    // Flat / copper-lead metal roof for Royal Stoa (NO terracotta tiles before AD 70)
+    // Standing-seam hammered lead-copper roof for Royal Stoa (NO terracotta tiles before AD 70)
     metalRoof: new THREE.MeshStandardMaterial({
-      color: '#7f8782',
-      roughness: 0.55,
-      metalness: 0.48,
+      color: '#9aa39e',
+      map: metalRoofTex.map,
+      normalMap: metalRoofTex.normalMap,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: metalRoofTex.roughnessMap,
+      roughness: 0.52,
+      metalness: 0.58,
     }),
     plasterHouse: new THREE.MeshStandardMaterial({
-      color: '#e3d8c3',
-      roughness: 0.9,
+      color: '#f0e6d4',
+      map: plaster.map,
+      normalMap: plaster.normalMap,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: plaster.roughnessMap,
+      roughness: 0.94,
       metalness: 0.01,
     }),
     esplanadePaving: new THREE.MeshStandardMaterial({
-      color: '#e8dfd0',
-      map: pavingMap,
-      roughness: 0.84,
+      color: '#f3ece0',
+      map: paving.map,
+      normalMap: paving.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: paving.roughnessMap,
+      roughness: 0.85,
       metalness: 0.02,
     }),
     bedrockTerrain: new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.95,
+      map: bedrock.map,
+      normalMap: bedrock.normalMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: bedrock.roughnessMap,
+      roughness: 0.96,
       metalness: 0.0,
     }),
     waterPool: new THREE.MeshStandardMaterial({
-      color: '#4e7c85',
-      roughness: 0.18,
-      metalness: 0.2,
+      color: '#346d7a',
+      roughness: 0.12,
+      metalness: 0.28,
     }),
     foliageOlive: new THREE.MeshStandardMaterial({
-      color: '#637152',
-      roughness: 0.92,
+      color: '#6a7954',
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    foliageCypress: new THREE.MeshStandardMaterial({
+      color: '#3b4e34',
+      roughness: 0.9,
       metalness: 0.0,
     }),
     plinthWood: new THREE.MeshStandardMaterial({
-      color: '#2b241d',
-      roughness: 0.68,
-      metalness: 0.08,
+      color: '#251f18',
+      roughness: 0.65,
+      metalness: 0.1,
     }),
     quarryStone: new THREE.MeshStandardMaterial({
-      color: '#d6ccb8',
-      roughness: 0.93,
+      color: '#dfd5c2',
+      map: bedrock.map,
+      normalMap: bedrock.normalMap,
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughness: 0.94,
       metalness: 0.0,
     }),
     sanctuaryInterior: new THREE.MeshStandardMaterial({
-      color: '#c8a86b',
-      roughness: 0.55,
-      metalness: 0.35,
+      color: '#d4b26f',
+      map: gold.map,
+      normalMap: gold.normalMap,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughness: 0.48,
+      metalness: 0.45,
       side: THREE.DoubleSide,
       clippingPlanes,
+    }),
+    darkRecess: new THREE.MeshStandardMaterial({
+      color: '#1b1612',
+      roughness: 0.95,
+      metalness: 0.02,
+      clippingPlanes,
+    }),
+    cedarWood: new THREE.MeshStandardMaterial({
+      color: '#6b492e',
+      roughness: 0.84,
+      metalness: 0.04,
+      clippingPlanes,
+    }),
+    terraceStone: new THREE.MeshStandardMaterial({
+      color: '#ded2ba',
+      map: terraceTex.map,
+      normalMap: terraceTex.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: terraceTex.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+    veilRoyal: new THREE.MeshStandardMaterial({
+      color: '#4c265e',
+      roughness: 0.82,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    }),
+    emberGlow: new THREE.MeshStandardMaterial({
+      color: '#d9531e',
+      emissive: '#ff5e1a',
+      emissiveIntensity: 1.4,
+      roughness: 0.7,
     }),
   };
 }
