@@ -67,7 +67,6 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
     const x = -210 + rand() * 290;
     const z = 278 + rand() * 490;
     if (Math.hypot(x - silX, z - silZ) < 68) continue;
-    // Leave clear corridor for Tyropoeon Pilgrim Street
     if (Math.abs(x + 92) < 16 && z > 320 && z < 760) continue;
     houses.push({
       x,
@@ -103,12 +102,9 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
 }
 
 /**
- * High-detail multi-component InstancedMesh city fabric with ZERO-SINKING terrain grounding:
- * Each house samples its 4 footprint corners (`sampleFootprintStats`), places a stone
- * retaining plinth from `minY - 2.5` up to `floorY = maxY + 0.35`, and builds the plastered
- * superstructure, rooftop parapet rim, rooftop stairwell/pergola, and recessed window band
- * strictly above `floorY`.
- * Also builds two-part Olive trees (trunks + foliage crowns) and Mediterranean Cypress spires.
+ * High-detail multi-component InstancedMesh city fabric with ZERO-SINKING terrain grounding,
+ * organic multi-cluster Mediterranean Olive trees (4 foliage lobes per tree), Cypress spires,
+ * and scattered Judean limestone rock outcrops along the Kidron Valley.
  */
 export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const group = new THREE.Group();
@@ -122,7 +118,6 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const houses = generateCityHouseSpecs();
   const n = houses.length;
 
-  // 5 coordinated instanced layers per house (zero extra draw calls beyond 5!)
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const plinthInst = new THREE.InstancedMesh(unitBox, mats.terraceStone, n);
   const bodyInst = new THREE.InstancedMesh(unitBox, mats.plasterHouse, n);
@@ -150,21 +145,18 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     const baseY = stats.minY - 2.6;
     const plinthH = Math.max(1.4, floorY - baseY);
 
-    // 1. Grounded stone retaining foundation plinth (zero sinking, zero floating)
     dummy.position.set(b.x, baseY + plinthH / 2, b.z);
     dummy.scale.set(b.w + 0.7, plinthH, b.d + 0.7);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
     plinthInst.setMatrixAt(i, dummy.matrix);
 
-    // 2. Plastered house superstructure strictly above floorY
     dummy.position.set(b.x, floorY + b.h / 2, b.z);
     dummy.scale.set(b.w, b.h, b.d);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
     bodyInst.setMatrixAt(i, dummy.matrix);
 
-    // Subtle warm Jerusalem limestone / ochre plaster variation by district
     const shade = 0.9 + rand() * 0.16;
     if (b.district === 'upper') {
       color.setRGB(0.95 * shade, 0.91 * shade, 0.82 * shade);
@@ -175,21 +167,18 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     }
     bodyInst.setColorAt(i, color);
 
-    // 3. Rooftop parapet cornice rim
     dummy.position.set(b.x, floorY + b.h + 0.42, b.z);
     dummy.scale.set(b.w + 0.45, 0.85, b.d + 0.45);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
     parapetInst.setMatrixAt(i, dummy.matrix);
 
-    // 4. Recessed dark upper window/loggia slit accent
     dummy.position.set(b.x, floorY + b.h * 0.66, b.z);
     dummy.scale.set(b.w + 0.18, Math.min(1.3, b.h * 0.2), b.d * 0.36);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
     windowBandInst.setMatrixAt(i, dummy.matrix);
 
-    // 5. Optional rooftop cedar pergola / stairwell pavilion
     if (b.hasPergola) {
       dummy.position.set(b.x, floorY + b.h + 1.55, b.z);
       dummy.scale.set(b.w * 0.36, 1.8, b.d * 0.36);
@@ -207,12 +196,12 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   pergolaInst.instanceMatrix.needsUpdate = true;
   group.add(plinthInst, bodyInst, parapetInst, windowBandInst, pergolaInst);
 
-  // Two-Part Olive Groves (Gnarled Trunks + Multi-Lobe Foliage Crowns) on Mount of Olives & Golgotha
+  // Organic Multi-Cluster Mediterranean Olive Groves (4 irregular foliage lobes per tree + gnarled trunks)
   const olives: Array<[number, number, number]> = [];
   for (let i = 0; i < 240; i++) {
-    const x = gethX - 45 + rand() * 490;
+    const x = gethX - 105 + rand() * 540;
     const z = gethZ - 390 + rand() * 880;
-    olives.push([x, z, 3.6 + rand() * 3.2]);
+    olives.push([x, z, 3.6 + rand() * 3.0]);
   }
   for (let i = 0; i < 36; i++) {
     const x = golX - 65 + rand() * 110;
@@ -221,33 +210,60 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     olives.push([x, z, 3.0 + rand() * 2.4]);
   }
 
-  const trunkGeom = new THREE.CylinderGeometry(0.32, 0.52, 1, 7);
-  const crownGeom = new THREE.DodecahedronGeometry(1, 1);
+  const LOBES_PER_TREE = 4;
+  const trunkGeom = new THREE.CylinderGeometry(0.32, 0.58, 1, 7);
+  const crownGeom = new THREE.IcosahedronGeometry(1, 1);
   const trunkInst = new THREE.InstancedMesh(trunkGeom, mats.cedarWood, olives.length);
-  const crownInst = new THREE.InstancedMesh(crownGeom, mats.foliageOlive, olives.length);
+  const crownInst = new THREE.InstancedMesh(
+    crownGeom,
+    mats.foliageOlive,
+    olives.length * LOBES_PER_TREE,
+  );
   trunkInst.castShadow = true;
   crownInst.castShadow = true;
   crownInst.receiveShadow = true;
   crownInst.name = 'OliveGroves';
 
+  let lobeIdx = 0;
   olives.forEach(([x, z, r], i) => {
     const y = getTerrainY(x, z);
-    const trunkH = r * 0.95;
+    const trunkH = r * 0.92;
 
-    dummy.position.set(x, y + trunkH * 0.45 - 0.3, z);
-    dummy.scale.set(r * 0.35, trunkH, r * 0.35);
-    dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI, (rand() - 0.5) * 0.14);
+    dummy.position.set(x, y + trunkH * 0.45 - 0.4, z);
+    dummy.scale.set(r * 0.32, trunkH, r * 0.32);
+    dummy.rotation.set((rand() - 0.5) * 0.18, rand() * Math.PI, (rand() - 0.5) * 0.18);
     dummy.updateMatrix();
     trunkInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(x, y + trunkH + r * 0.35, z);
-    dummy.scale.set(r * 1.2, r * 0.78, r * 1.15);
-    dummy.rotation.set(0, rand() * Math.PI, 0);
-    dummy.updateMatrix();
-    crownInst.setMatrixAt(i, dummy.matrix);
+    // 4 overlapping irregular olive foliage lobes per tree (organic Mediterranean canopy silhouette)
+    const lobeOffsets: Array<[number, number, number, number]> = [
+      [0, 0.35, 0, 0.95],
+      [r * 0.55, 0.12, r * 0.35, 0.74],
+      [-r * 0.52, 0.18, r * 0.38, 0.72],
+      [r * 0.08, 0.15, -r * 0.56, 0.76],
+    ];
+    const baseAngle = rand() * Math.PI * 2;
+    const cosA = Math.cos(baseAngle);
+    const sinA = Math.sin(baseAngle);
+
+    for (const [lx, ly, lz, sc] of lobeOffsets) {
+      const rx = lx * cosA - lz * sinA;
+      const rz = lx * sinA + lz * cosA;
+      dummy.position.set(x + rx, y + trunkH + ly * r, z + rz);
+      dummy.scale.set(r * sc * (0.9 + rand() * 0.2), r * sc * 0.62, r * sc * (0.9 + rand() * 0.2));
+      dummy.rotation.set(rand() * 0.4, rand() * Math.PI, rand() * 0.4);
+      dummy.updateMatrix();
+      crownInst.setMatrixAt(lobeIdx, dummy.matrix);
+
+      const gVar = 0.82 + rand() * 0.32;
+      color.setRGB(0.36 * gVar, 0.44 * gVar, 0.27 * gVar);
+      crownInst.setColorAt(lobeIdx, color);
+      lobeIdx++;
+    }
   });
   trunkInst.instanceMatrix.needsUpdate = true;
   crownInst.instanceMatrix.needsUpdate = true;
+  if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
   group.add(trunkInst, crownInst);
 
   // Mediterranean Cypress Spires accenting Gethsemane & Mount of Olives ridges
@@ -256,7 +272,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const cypressInst = new THREE.InstancedMesh(cypressGeom, mats.foliageCypress, cypressCount);
   cypressInst.castShadow = true;
   for (let i = 0; i < cypressCount; i++) {
-    const x = gethX - 20 + rand() * 420;
+    const x = gethX - 30 + rand() * 440;
     const z = gethZ - 340 + rand() * 740;
     const y = getTerrainY(x, z);
     const h = 8.5 + rand() * 5.5;
@@ -269,6 +285,28 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   }
   cypressInst.instanceMatrix.needsUpdate = true;
   group.add(cypressInst);
+
+  // Scattered Judean Limestone Outcrops & Boulders along the Kidron Valley slope (image_1904b6.jpg)
+  const rockCount = 120;
+  const rockGeom = new THREE.DodecahedronGeometry(1, 1);
+  const rockInst = new THREE.InstancedMesh(rockGeom, mats.quarryStone, rockCount);
+  rockInst.castShadow = true;
+  rockInst.receiveShadow = true;
+  for (let i = 0; i < rockCount; i++) {
+    const x = 195 + rand() * 210;
+    const z = -260 + rand() * 560;
+    const y = getTerrainY(x, z);
+    const sx = 2.4 + rand() * 5.5;
+    const sy = 1.0 + rand() * 2.2;
+    const sz = 2.4 + rand() * 5.2;
+    dummy.position.set(x, y + sy * 0.25, z);
+    dummy.scale.set(sx, sy, sz);
+    dummy.rotation.set((rand() - 0.5) * 0.3, rand() * Math.PI, (rand() - 0.5) * 0.3);
+    dummy.updateMatrix();
+    rockInst.setMatrixAt(i, dummy.matrix);
+  }
+  rockInst.instanceMatrix.needsUpdate = true;
+  group.add(rockInst);
 
   return group;
 }

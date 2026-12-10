@@ -29,8 +29,6 @@ function BedrockTerrainAndPlinth({
   plinthMat: THREE.MeshStandardMaterial;
 }) {
   const terrainGeom = useMemo(() => {
-    // High-resolution 384x384 terrain mesh (~6.25 m vertex spacing, 294,912 triangles)
-    // eliminates terrain faceting and prevents hillsides from cutting into building footprints.
     const segs = 384;
     const geom = new THREE.PlaneGeometry(WORLD_EXTENT_X, WORLD_EXTENT_Z, segs, segs);
     geom.rotateX(-Math.PI / 2);
@@ -45,13 +43,11 @@ function BedrockTerrainAndPlinth({
       const y = getTerrainY(x, z);
       pos.setY(i, y);
 
-      // Elevation + slope-aware Judean geology coloration blended with 4K bedrock PBR map:
-      // steep slopes reveal pale Judean limestone rock; valley troughs carry warm terra rossa earth
       const elevT = Math.max(0, Math.min(1, (y + 125) / 205));
-      const slope = Math.min(1, getTerrainSlope(x, z, 5.0) * 1.45);
-      const r = 0.78 + elevT * 0.14 + slope * 0.08;
-      const g = 0.73 + elevT * 0.15 + slope * 0.08;
-      const b = 0.62 + elevT * 0.15 + slope * 0.09;
+      const slope = Math.min(1, getTerrainSlope(x, z, 5.0) * 1.4);
+      const r = 0.78 + elevT * 0.13 + slope * 0.08;
+      const g = 0.72 + elevT * 0.14 + slope * 0.07;
+      const b = 0.61 + elevT * 0.14 + slope * 0.07;
       col.setRGB(Math.min(1, r), Math.min(1, g), Math.min(1, b));
       colors[i * 3] = col.r;
       colors[i * 3 + 1] = col.g;
@@ -135,7 +131,6 @@ function ScholarlyOverlays() {
     ]);
   }, []);
 
-  // Exact WGS-84 Ottoman / Modern Old City Wall (AD 1538) for "Then vs. Now" overlay
   const modernWallPoints = useMemo(
     () =>
       MODERN_OTTOMAN_WALL_GPS.map(([lat, lon]): [number, number, number] => {
@@ -304,7 +299,7 @@ function CameraController() {
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={Math.PI / 2 - 0.03}
-      minDistance={28}
+      minDistance={25}
       maxDistance={1900}
       target={[-120, 15, 60]}
     />
@@ -317,50 +312,61 @@ function DynamicSolarLighting() {
   const isNight = hour < 5.6 || hour > 18.8;
   const isDawnDusk = (hour >= 5.6 && hour <= 7.4) || (hour >= 16.8 && hour <= 18.8);
 
-  const skyColor = isNight ? '#101520' : isDawnDusk ? '#4a3428' : '#262b33';
-  const sunColor = isNight ? '#8ba5d6' : isDawnDusk ? '#ffc082' : '#fff5e4';
-  const sunIntensity = isNight ? 0.6 : isDawnDusk ? 1.85 : 2.35;
-  const hemiIntensity = isNight ? 0.42 : 0.78;
-  const bounceIntensity = isNight ? 0.15 : 0.42;
+  const skyColor = isNight ? '#111724' : isDawnDusk ? '#523b2c' : '#2d333d';
+  const sunColor = isNight ? '#8ba5d6' : isDawnDusk ? '#ffbe7d' : '#fff3dc';
+  const sunIntensity = isNight ? 0.65 : isDawnDusk ? 2.15 : 2.55;
+  const hemiIntensity = isNight ? 0.45 : 0.85;
+  const bounceIntensity = isNight ? 0.18 : 0.5;
 
   return (
     <>
       <color attach="background" args={[skyColor]} />
-      <fog attach="fog" args={[skyColor, 1550, 3400]} />
+      <fog attach="fog" args={[skyColor, 1650, 3600]} />
 
-      {/* Offline procedural Mediterranean IBL so gilded gold, bronze & marble reflect photographically */}
+      {/* Full-hemisphere sunlit Mediterranean IBL dome so gold, bronze & marble gleam photographically */}
       <Environment resolution={256} frames={1}>
+        {/* Bright sunlit sky zenith */}
+        <mesh scale={100}>
+          <sphereGeometry args={[1, 24, 16]} />
+          <meshBasicMaterial
+            color={isNight ? '#1b263b' : isDawnDusk ? '#f4c794' : '#e8eff7'}
+            side={THREE.BackSide}
+          />
+        </mesh>
+        {/* Warm sunlit golden overhead ring */}
         <Lightformer
           form="ring"
-          intensity={isNight ? 0.6 : 1.8}
-          color={isDawnDusk ? '#ffd2a1' : '#fff7eb'}
-          scale={[40, 40, 1]}
-          position={[0, 18, 0]}
+          intensity={isNight ? 0.8 : 2.6}
+          color={isDawnDusk ? '#ffd59e' : '#fff8e8'}
+          scale={[60, 60, 1]}
+          position={[0, 30, 0]}
           rotation={[Math.PI / 2, 0, 0]}
         />
+        {/* Sun disk reflection highlight */}
         <Lightformer
-          form="rect"
-          intensity={isNight ? 0.3 : 1.2}
-          color="#f7dfc0"
-          scale={[30, 10, 1]}
-          position={[20, 6, 15]}
+          form="circle"
+          intensity={isNight ? 0.5 : 4.2}
+          color="#fff4d2"
+          scale={18}
+          position={[28, 18, 22]}
           target={[0, 0, 0]}
         />
+        {/* Warm Jerusalem limestone ground bounce hemisphere */}
         <Lightformer
           form="rect"
-          intensity={0.55}
-          color="#a8c0d8"
-          scale={[30, 10, 1]}
-          position={[-20, 8, -15]}
-          target={[0, 0, 0]}
+          intensity={isNight ? 0.25 : 1.5}
+          color="#ebd8b7"
+          scale={[80, 80, 1]}
+          position={[0, -25, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
         />
       </Environment>
 
-      <hemisphereLight args={['#f8f1e5', '#5a4e3f', hemiIntensity]} />
+      <hemisphereLight args={['#eef4fc', '#6b5a45', hemiIntensity]} />
 
       {/* Primary 4K-Shadow Solar Key Light */}
       <directionalLight
-        position={[sunPos[0], Math.max(160, sunPos[1]), sunPos[2]]}
+        position={[sunPos[0], Math.max(165, sunPos[1]), sunPos[2]]}
         intensity={sunIntensity}
         color={sunColor}
         castShadow
@@ -372,7 +378,7 @@ function DynamicSolarLighting() {
         shadow-camera-bottom={-1050}
         shadow-camera-near={100}
         shadow-camera-far={2600}
-        shadow-bias={-0.00025}
+        shadow-bias={-0.00022}
         shadow-normalBias={0.35}
       />
 
@@ -380,7 +386,7 @@ function DynamicSolarLighting() {
       <directionalLight
         position={[-sunPos[0] * 0.6, 260, -sunPos[2] * 0.6]}
         intensity={bounceIntensity}
-        color="#d8c8b0"
+        color="#dfd0b8"
       />
     </>
   );
@@ -395,7 +401,7 @@ export const JerusalemScene: React.FC = () => {
         antialias: true,
         localClippingEnabled: true,
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.08,
+        toneMappingExposure: 1.06,
       }}
       camera={{ position: [740, 480, 760], fov: 42, near: 2, far: 5800 }}
       className="h-full w-full"
