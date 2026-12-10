@@ -169,5 +169,35 @@ export function buildCityWallsGroup(mats: MuseumMaterialSet): THREE.Group {
   addMerlonRowX(gennathGroup, 22, 1.2, 19.5, -6.2, mats, 3.2, 1.5);
   group.add(gennathGroup);
 
+
+  // Gate of the Essenes (Holyland Model SW First Wall gatehouse)
+  const [ex, ez] = latLonToXZ(31.77090, 35.22980);
+  const ePod = createRetainingPodium(ex, ez, 20, 14, mats, {
+    padClearance: 0.6,
+    skirtDepth: 4.5,
+    name: 'EssenesGatePodium',
+  });
+  group.add(ePod.podiumGroup);
+
+  const essenesGroup = new THREE.Group();
+  essenesGroup.name = 'GateOfTheEssenes';
+  essenesGroup.position.set(ex, ePod.floorY, ez);
+  essenesGroup.rotation.y = Math.PI * 0.22;
+  for (const sx of [-7.0, 7.0]) {
+    const et = new THREE.Mesh(new THREE.BoxGeometry(6.2, 17.5, 12.0), mats.ashlarWall);
+    et.position.set(sx, 8.75, 0);
+    et.castShadow = true;
+    et.receiveShadow = true;
+    essenesGroup.add(et);
+  }
+  const ePortal = createMonumentalPortal(8.0, 12.5, 10.0, mats, {
+    withBronzeDoors: true,
+    withPediment: false,
+  });
+  essenesGroup.add(ePortal);
+  addMerlonRowX(essenesGroup, 19, 1.2, 17.5, 5.4, mats, 3.0, 1.4);
+  addMerlonRowX(essenesGroup, 19, 1.2, 17.5, -5.4, mats, 3.0, 1.4);
+  group.add(essenesGroup);
+
   return group;
 }

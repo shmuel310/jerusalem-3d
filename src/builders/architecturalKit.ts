@@ -1,60 +1,61 @@
 import * as THREE from 'three';
 import { MuseumMaterialSet } from '../core/materials';
-import { sampleFootprintStats } from '../core/terrain';
+import { getTerrainY, sampleFootprintStats } from '../core/terrain';
 
 /**
- * Reusable classical & Herodian 3D architectural geometry kit.
- * Provides profiled Corinthian columns (Attic base + entasis shaft + flared capital),
- * zero-sinking terraced ashlar retaining podiums, arched portals with voussoirs,
- * battlement merlon rows, individual-tread staircases, and classical entablatures.
+ * Shared Museum-Grade Architectural Geometry Kit
+ * Produces profiled Corinthian columns, zero-sinking retaining podiums,
+ * pedimented monumental portals, stepped staircases, and crenellated battlements.
  */
 
+const columnGeomCache = new Map<string, THREE.BufferGeometry>();
+
 /**
- * Creates a profiled classical Corinthian column BufferGeometry via LatheGeometry
- * (Attic base plinth + torus/scotia moldings + entasis shaft + astragal + flared capital + abacus).
- * Centered vertically around y = 0 from -height/2 to +height/2 for direct InstancedMesh use.
+ * Generates a profiled Corinthian column with Attic base (torus-scotia-torus),
+ * subtly entasis-tapered shaft, astragal collar, bell capital, and square abacus.
  */
 export function createCorinthianColumnGeometry(
-  radiusBottom: number,
-  radiusTop: number,
+  baseRadius: number,
+  topRadius: number,
   height: number,
-  radialSegments = 14,
+  radialSegments = 12,
 ): THREE.BufferGeometry {
+  const key = `${baseRadius.toFixed(3)}_${topRadius.toFixed(3)}_${height.toFixed(3)}_${radialSegments}`;
+  const cached = columnGeomCache.get(key);
+  if (cached) return cached;
+
   const halfH = height / 2;
   const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.01, -halfH),
-    new THREE.Vector2(radiusBottom * 1.38, -halfH),
-    new THREE.Vector2(radiusBottom * 1.38, -halfH + height * 0.045),
-    new THREE.Vector2(radiusBottom * 1.24, -halfH + height * 0.06),
-    new THREE.Vector2(radiusBottom * 1.12, -halfH + height * 0.08),
-    new THREE.Vector2(radiusBottom * 1.22, -halfH + height * 0.095),
-    new THREE.Vector2(radiusBottom * 1.0, -halfH + height * 0.115),
-    // Subtle classical entasis curve along shaft
-    new THREE.Vector2(radiusBottom * 0.99, -halfH + height * 0.35),
-    new THREE.Vector2(radiusBottom * 0.94, -halfH + height * 0.62),
-    new THREE.Vector2(radiusTop * 1.0, -halfH + height * 0.855),
-    // Astragal ring
-    new THREE.Vector2(radiusTop * 1.12, -halfH + height * 0.87),
-    new THREE.Vector2(radiusTop * 1.04, -halfH + height * 0.885),
-    // Corinthian bell & acanthus flare
-    new THREE.Vector2(radiusTop * 1.32, -halfH + height * 0.93),
-    new THREE.Vector2(radiusTop * 1.52, -halfH + height * 0.965),
-    // Abacus slab
-    new THREE.Vector2(radiusTop * 1.56, -halfH + height * 0.975),
-    new THREE.Vector2(radiusTop * 1.56, halfH),
-    new THREE.Vector2(0.01, halfH),
+    // Square-ish plinth / lower torus
+    new THREE.Vector2(0, -halfH),
+    new THREE.Vector2(baseRadius * 1.42, -halfH),
+    new THREE.Vector2(baseRadius * 1.42, -halfH + height * 0.035),
+    new THREE.Vector2(baseRadius * 1.25, -halfH + height * 0.055),
+    new THREE.Vector2(baseRadius * 1.05, -halfH + height * 0.075),
+    // Entasis-curved column shaft
+    new THREE.Vector2(baseRadius, -halfH + height * 0.085),
+    new THREE.Vector2((baseRadius + topRadius) * 0.51, 0),
+    new THREE.Vector2(topRadius, halfH - height * 0.13),
+    // Astragal necking ring
+    new THREE.Vector2(topRadius * 1.15, halfH - height * 0.115),
+    new THREE.Vector2(topRadius * 0.98, halfH - height * 0.1),
+    // Flaring Corinthian acanthus bell capital
+    new THREE.Vector2(topRadius * 1.32, halfH - height * 0.035),
+    new THREE.Vector2(topRadius * 1.46, halfH - height * 0.025),
+    new THREE.Vector2(topRadius * 1.46, halfH),
+    new THREE.Vector2(0, halfH),
   ];
 
   const geom = new THREE.LatheGeometry(pts, radialSegments);
   geom.computeVertexNormals();
+  columnGeomCache.set(key, geom);
   return geom;
 }
 
 /**
- * Builds a grounded Herodian ashlar retaining podium that mathematically prevents
- * any building from sinking into sloped hillsides OR floating on the downhill side.
- *
- * Returns the podium group and the guaranteed clear `floorY` (strictly >= max terrain Y).
+ * Builds a terrain-conforming Herodian ashlar retaining podium around (cx, cz)
+ * so NO building ever sinks into an uphill slope or floats over a downhill slope.
+ * Returns `{ podiumGroup, floorY }` where `floorY` is the clean level terrace top.
  */
 export function createRetainingPodium(
   cx: number,
@@ -62,146 +63,161 @@ export function createRetainingPodium(
   width: number,
   depth: number,
   mats: MuseumMaterialSet,
-  opts: {
+  opts?: {
     rotationY?: number;
     padClearance?: number;
     skirtDepth?: number;
     withParapetCoping?: boolean;
     name?: string;
-  } = {},
-): {
-  podiumGroup: THREE.Group;
-  floorY: number;
-  minY: number;
-  maxY: number;
-} {
-  const rotY = opts.rotationY ?? 0;
-  const clearance = opts.padClearance ?? 1.2;
-  const skirt = opts.skirtDepth ?? 4.5;
-  const stats = sampleFootprintStats(cx, cz, width + 4, depth + 4, rotY, 5);
+  },
+): { podiumGroup: THREE.Group; floorY: number } {
+  const rotY = opts?.rotationY ?? 0;
+  const padClearance = opts?.padClearance ?? 0.9;
+  const skirtDepth = opts?.skirtDepth ?? 4.5;
+  const stats = sampleFootprintStats(cx, cz, width, depth, rotY, 4);
 
-  const floorY = stats.maxY + clearance;
-  const baseY = stats.minY - skirt;
-  const podiumH = Math.max(2.5, floorY - baseY);
+  const floorY = stats.maxY + padClearance;
+  const baseY = stats.minY - skirtDepth;
+  const totalH = Math.max(2.0, floorY - baseY);
 
   const podiumGroup = new THREE.Group();
-  podiumGroup.name = opts.name ?? 'RetainingPodium';
+  podiumGroup.name = opts?.name ?? 'RetainingPodium';
   podiumGroup.position.set(cx, 0, cz);
   podiumGroup.rotation.y = rotY;
 
-  // Main battered stone retaining substructure
-  const core = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 2.4, podiumH, depth + 2.4),
-    mats.terraceStone,
+  // Main dressed ashlar retaining substructure
+  const wallMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, totalH, depth),
+    mats.ashlarWall,
   );
-  core.position.y = baseY + podiumH / 2;
-  core.castShadow = true;
-  core.receiveShadow = true;
-  podiumGroup.add(core);
+  wallMesh.position.y = baseY + totalH / 2;
+  wallMesh.castShadow = true;
+  wallMesh.receiveShadow = true;
+  podiumGroup.add(wallMesh);
 
-  // Upper paved terrace slab
-  const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 1.2, 0.65, depth + 1.2),
-    mats.esplanadePaving,
+  // Crisp dressed limestone terrace paving slab on top
+  const capSlab = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 0.5, 0.45, depth + 0.5),
+    mats.dressedLimestone,
   );
-  slab.position.y = floorY - 0.15;
-  slab.receiveShadow = true;
-  podiumGroup.add(slab);
+  capSlab.position.y = floorY - 0.15;
+  capSlab.receiveShadow = true;
+  podiumGroup.add(capSlab);
 
-  // Optional bevelled coping cornice around terrace edge
-  if (opts.withParapetCoping !== false) {
-    const coping = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 3.2, 0.8, depth + 3.2),
-      mats.dressedLimestone,
-    );
-    coping.position.y = floorY - 0.65;
-    coping.castShadow = true;
-    coping.receiveShadow = true;
-    podiumGroup.add(coping);
+  if (opts?.withParapetCoping) {
+    const copingH = 0.65;
+    const copingT = 0.55;
+    const addCoping = (w: number, d: number, x: number, z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, copingH, d), mats.dressedLimestone);
+      m.position.set(x, floorY + copingH / 2, z);
+      m.castShadow = true;
+      podiumGroup.add(m);
+    };
+    addCoping(width + 0.4, copingT, 0, -depth / 2 + copingT / 2);
+    addCoping(width + 0.4, copingT, 0, depth / 2 - copingT / 2);
+    addCoping(copingT, depth, -width / 2 + copingT / 2, 0);
+    addCoping(copingT, depth, width / 2 - copingT / 2, 0);
   }
 
-  return { podiumGroup, floorY, minY: stats.minY, maxY: stats.maxY };
+  return { podiumGroup, floorY };
 }
 
 /**
- * Builds an articulated monumental arched portal with stone jamb piers,
- * recessed dark doorway, bronze double doors (optional), and stone cornice lintel.
+ * Builds an articulated classical monumental portal with flanking jambs,
+ * dark recessed doorway, optional bronze/gilded doors, entablature cornice,
+ * and optional triangular classical pediment.
+ * Origin is at ground center (y = 0 at threshold).
  */
 export function createMonumentalPortal(
   width: number,
   height: number,
   depth: number,
   mats: MuseumMaterialSet,
-  opts: { withBronzeDoors?: boolean; withPediment?: boolean } = {},
+  opts?: {
+    withPediment?: boolean;
+    withBronzeDoors?: boolean;
+    gildedTrim?: boolean;
+    name?: string;
+  },
 ): THREE.Group {
   const g = new THREE.Group();
-  const jambW = Math.max(1.2, width * 0.16);
-  const openW = width - jambW * 2;
-  const openH = height * 0.72;
+  g.name = opts?.name ?? 'MonumentalPortal';
 
-  // Left & Right jamb piers
+  const jambW = Math.max(1.2, width * 0.22);
+  const openingW = width - jambW * 2;
+  const openingH = height * 0.72;
+  const jambH = height * 0.84;
+
+  // Flanking ashlar jamb piers
   for (const side of [-1, 1]) {
     const jamb = new THREE.Mesh(
-      new THREE.BoxGeometry(jambW, height, depth),
+      new THREE.BoxGeometry(jambW, jambH, depth),
       mats.dressedLimestone,
     );
-    jamb.position.set(side * (width / 2 - jambW / 2), height / 2, 0);
+    jamb.position.set(side * (openingW / 2 + jambW / 2), jambH / 2, 0);
     jamb.castShadow = true;
     jamb.receiveShadow = true;
     g.add(jamb);
   }
 
-  // Lintel & projecting cornice
-  const lintelH = height - openH;
-  const lintel = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 1.2, lintelH, depth + 0.6),
-    mats.dressedLimestone,
-  );
-  lintel.position.set(0, openH + lintelH / 2, 0);
-  lintel.castShadow = true;
-  lintel.receiveShadow = true;
-  g.add(lintel);
-
-  const cornice = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 2.4, 0.85, depth + 1.4),
-    mats.marbleWhite,
-  );
-  cornice.position.set(0, height + 0.42, 0);
-  cornice.castShadow = true;
-  g.add(cornice);
-
-  // Recessed shadow opening
+  // Deep dark doorway recess
   const recess = new THREE.Mesh(
-    new THREE.BoxGeometry(openW, openH, depth * 0.72),
+    new THREE.BoxGeometry(openingW + 0.2, openingH, depth * 0.75),
     mats.darkRecess,
   );
-  recess.position.set(0, openH / 2, 0);
+  recess.position.set(0, openingH / 2, 0);
   g.add(recess);
 
-  // Optional paneled Corinthian bronze double doors
-  if (opts.withBronzeDoors) {
+  // Optional recessed gilded / bronze monumental doors
+  if (opts?.withBronzeDoors) {
+    const doorMat = opts.gildedTrim ? mats.gildedGold : mats.corinthianBronze;
     for (const side of [-1, 1]) {
       const leaf = new THREE.Mesh(
-        new THREE.BoxGeometry(openW * 0.47, openH * 0.96, depth * 0.35),
-        mats.corinthianBronze,
+        new THREE.BoxGeometry(openingW * 0.45, openingH * 0.94, 0.35),
+        doorMat,
       );
-      leaf.position.set(side * (openW * 0.245), openH * 0.48, depth * 0.2);
+      leaf.position.set(side * (openingW * 0.24), openingH * 0.47, depth * 0.24);
       leaf.castShadow = true;
       g.add(leaf);
     }
   }
 
-  // Optional triangular pediment crown
-  if (opts.withPediment) {
-    const pedShape = new THREE.Shape();
-    pedShape.moveTo(-(width + 2.2) / 2, 0);
-    pedShape.lineTo((width + 2.2) / 2, 0);
-    pedShape.lineTo(0, height * 0.22);
-    pedShape.closePath();
-    const pedGeom = new THREE.ExtrudeGeometry(pedShape, { depth: depth + 0.8, bevelEnabled: false });
+  // Heavy classical lintel & projecting entablature cornice
+  const lintelH = height - jambH;
+  const lintel = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 0.8, lintelH, depth + 0.6),
+    opts?.gildedTrim ? mats.marbleWhite : mats.dressedLimestone,
+  );
+  lintel.position.set(0, jambH + lintelH / 2, 0);
+  lintel.castShadow = true;
+  lintel.receiveShadow = true;
+  g.add(lintel);
+
+  const cornice = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 1.6, 0.55, depth + 1.3),
+    mats.marbleWhite,
+  );
+  cornice.position.set(0, height + 0.25, 0);
+  cornice.castShadow = true;
+  g.add(cornice);
+
+  // Optional classical triangular pediment
+  if (opts?.withPediment) {
+    const pedW = width + 1.4;
+    const pedH = Math.min(3.8, width * 0.26);
+    const shape = new THREE.Shape();
+    shape.moveTo(-pedW / 2, 0);
+    shape.lineTo(pedW / 2, 0);
+    shape.lineTo(0, pedH);
+    shape.closePath();
+
+    const pedGeom = new THREE.ExtrudeGeometry(shape, {
+      depth: depth + 0.8,
+      bevelEnabled: false,
+    });
     pedGeom.translate(0, 0, -(depth + 0.8) / 2);
     const ped = new THREE.Mesh(pedGeom, mats.marbleWhite);
-    ped.position.set(0, height + 0.85, 0);
+    ped.position.set(0, height + 0.5, 0);
     ped.castShadow = true;
     g.add(ped);
   }
@@ -210,43 +226,36 @@ export function createMonumentalPortal(
 }
 
 /**
- * Builds a real individual-tread monumental stone staircase with side cheek parapets.
- * Ascends along -Z (start at z = +run/2 at y = 0, top at z = -run/2 at y = rise).
+ * Creates a stepped monumental staircase ascending along -Z (from +Z base to -Z top).
  */
 export function createSteppedStaircase(
   width: number,
   rise: number,
   run: number,
-  stepCount: number,
+  steps: number,
   mats: MuseumMaterialSet,
-  materialOverride?: THREE.Material,
+  stepMat?: THREE.Material,
 ): THREE.Group {
   const g = new THREE.Group();
-  const mat = materialOverride ?? mats.dressedLimestone;
-  const n = Math.max(3, stepCount);
-  const stepRise = rise / n;
-  const stepRun = run / n;
+  const m = stepMat ?? mats.dressedLimestone;
+  const stepH = rise / steps;
+  const stepD = run / steps;
 
-  // Solid stepped blocks from bottom up so there are no gaps underneath
-  for (let i = 0; i < n; i++) {
-    const h = (i + 1) * stepRise;
-    const z = run / 2 - (i + 0.5) * stepRun;
-    const tread = new THREE.Mesh(
-      new THREE.BoxGeometry(width, h, stepRun + 0.15),
-      mat,
-    );
-    tread.position.set(0, h / 2, z);
-    tread.castShadow = true;
-    tread.receiveShadow = true;
-    g.add(tread);
+  for (let i = 0; i < steps; i++) {
+    const h = (i + 1) * stepH;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, h, stepD + 0.15), m);
+    mesh.position.set(0, h / 2, run / 2 - (i + 0.5) * stepD);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
   }
 
-  // Side cheek parapet walls
-  const cheekW = Math.min(2.2, width * 0.06);
+  // Flanking stone cheek walls
+  const cheekW = Math.min(1.4, width * 0.08);
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(
       new THREE.BoxGeometry(cheekW, rise + 1.2, run),
-      mats.dressedLimestone,
+      mats.ashlarWall,
     );
     cheek.position.set(side * (width / 2 + cheekW / 2), (rise + 1.2) / 2, 0);
     cheek.castShadow = true;
@@ -258,7 +267,7 @@ export function createSteppedStaircase(
 }
 
 /**
- * Adds a row of battlement merlons along the X axis (centered at x=0, resting at y=0).
+ * Adds a row of battlement merlons along the X axis (centered at centerX, resting at y).
  */
 export function addMerlonRowX(
   parent: THREE.Group,
@@ -269,6 +278,7 @@ export function addMerlonRowX(
   mats: MuseumMaterialSet,
   spacing = 3.2,
   merlonH = 1.45,
+  centerX = 0,
 ): void {
   const count = Math.max(2, Math.floor(length / spacing));
   const merlonW = spacing * 0.52;
@@ -278,7 +288,7 @@ export function addMerlonRowX(
   inst.receiveShadow = true;
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
-    const x = -length / 2 + ((i + 0.5) / count) * length;
+    const x = centerX - length / 2 + ((i + 0.5) / count) * length;
     dummy.position.set(x, y + merlonH / 2, z);
     dummy.updateMatrix();
     inst.setMatrixAt(i, dummy.matrix);
@@ -288,7 +298,7 @@ export function addMerlonRowX(
 }
 
 /**
- * Adds a row of battlement merlons along the Z axis (centered at z=0, resting at y=0).
+ * Adds a row of battlement merlons along the Z axis (centered at centerZ, resting at y).
  */
 export function addMerlonRowZ(
   parent: THREE.Group,
@@ -299,6 +309,7 @@ export function addMerlonRowZ(
   mats: MuseumMaterialSet,
   spacing = 3.2,
   merlonH = 1.45,
+  centerZ = 0,
 ): void {
   const count = Math.max(2, Math.floor(length / spacing));
   const merlonD = spacing * 0.52;
@@ -308,7 +319,7 @@ export function addMerlonRowZ(
   inst.receiveShadow = true;
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
-    const z = -length / 2 + ((i + 0.5) / count) * length;
+    const z = centerZ - length / 2 + ((i + 0.5) / count) * length;
     dummy.position.set(x, y + merlonH / 2, z);
     dummy.updateMatrix();
     inst.setMatrixAt(i, dummy.matrix);
@@ -329,13 +340,14 @@ export function addWindowRowX(
   y: number,
   z: number,
   mats: MuseumMaterialSet,
+  centerX = 0,
 ): void {
   if (count <= 0) return;
   const geom = new THREE.BoxGeometry(winW, winH, 0.6);
   const inst = new THREE.InstancedMesh(geom, mats.darkRecess, count);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
-    const x = -spanLength / 2 + ((i + 0.5) / count) * spanLength;
+    const x = centerX - spanLength / 2 + ((i + 0.5) / count) * spanLength;
     dummy.position.set(x, y, z);
     dummy.updateMatrix();
     inst.setMatrixAt(i, dummy.matrix);
@@ -353,13 +365,14 @@ export function addWindowRowZ(
   x: number,
   y: number,
   mats: MuseumMaterialSet,
+  centerZ = 0,
 ): void {
   if (count <= 0) return;
   const geom = new THREE.BoxGeometry(0.6, winH, winW);
   const inst = new THREE.InstancedMesh(geom, mats.darkRecess, count);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
-    const z = -spanLength / 2 + ((i + 0.5) / count) * spanLength;
+    const z = centerZ - spanLength / 2 + ((i + 0.5) / count) * spanLength;
     dummy.position.set(x, y, z);
     dummy.updateMatrix();
     inst.setMatrixAt(i, dummy.matrix);

@@ -155,7 +155,7 @@ export function buildSanctuaryGroup(
 
     // Crisp battlement merlons
     if (alongX) {
-      addMerlonRowX(group, w - 2, d * 0.45, y + h / 2 + 0.75, z, mats, 3.4, 1.15);
+      addMerlonRowX(group, w - 2, d * 0.45, y + h / 2 + 0.75, z, mats, 3.4, 1.15, x);
     } else {
       addMerlonRowZ(group, d - 2, w * 0.45, x, y + h / 2 + 0.75, mats, 3.4, 1.15);
     }

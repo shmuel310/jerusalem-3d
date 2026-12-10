@@ -346,7 +346,7 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   const extStairs = createSteppedStaircase(3.2, 6.2, 8.5, 10, mats, mats.dressedLimestone);
   extStairs.position.set(11.5, 0, 7.5);
   upperRoom.add(extStairs);
-  addWindowRowX(upperRoom, 16, 4, 1.2, 2.1, 9.5, 7.7, mats);
+  addWindowRowX(upperRoom, 16, 4, 1.2, 2.1, 9.5, 7.7, mats, -2);
   group.add(upperRoom);
 
   // 6. Pool of Siloam (68.6 m stepped Herodian stone basin + colonnaded porticoes)
@@ -566,6 +566,163 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   zecPyramid.castShadow = true;
   zecGroup.add(zecCube, zecPyramid);
   group.add(zecGroup);
+
+
+  // 10. Herodian Theater (Holyland Model Upper City SE Slope: stepped semicircular cavea + scaenae frons)
+  const [thX, thZ] = latLonToXZ(31.77515, 35.23235);
+  const thPod = createRetainingPodium(thX, thZ, 52, 42, mats, {
+    padClearance: 0.8,
+    skirtDepth: 5.5,
+    name: 'HerodianTheaterPodium',
+  });
+  group.add(thPod.podiumGroup);
+  const thGroup = new THREE.Group();
+  thGroup.name = 'HerodianTheater';
+  thGroup.position.set(thX, thPod.floorY, thZ);
+  thGroup.rotation.y = Math.PI * 0.12;
+
+  // Semicircular tiered limestone cavea seating (6 concentric half-cylinder steps)
+  for (let tier = 0; tier < 6; tier++) {
+    const outerR = 23 - tier * 2.4;
+    const innerR = outerR - 2.3;
+    const tierH = 1.4 + (5 - tier) * 1.45;
+    const arcShape = new THREE.Shape();
+    arcShape.absarc(0, 0, outerR, 0, Math.PI, false);
+    arcShape.absarc(0, 0, innerR, Math.PI, 0, true);
+    arcShape.closePath();
+    const tierGeom = new THREE.ExtrudeGeometry(arcShape, { depth: tierH, bevelEnabled: false });
+    tierGeom.rotateX(-Math.PI / 2);
+    const tierMesh = new THREE.Mesh(tierGeom, mats.dressedLimestone);
+    tierMesh.castShadow = true;
+    tierMesh.receiveShadow = true;
+    thGroup.add(tierMesh);
+  }
+  // Stage house (scaenae frons) with classical colonnade
+  const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(36, 1.5, 7.5), mats.marbleWhite);
+  stageDeck.position.set(0, 0.75, 4.2);
+  const scaena = new THREE.Mesh(new THREE.BoxGeometry(34, 9.5, 2.2), mats.dressedLimestone);
+  scaena.position.set(0, 4.75, 7.8);
+  scaena.castShadow = true;
+  thGroup.add(stageDeck, scaena);
+  for (let i = 0; i < 6; i++) {
+    const col = new THREE.Mesh(civicColGeom, mats.marbleWhite);
+    col.position.set(-13 + (i / 5) * 26, 4.1, 6.2);
+    col.castShadow = true;
+    thGroup.add(col);
+  }
+  group.add(thGroup);
+
+  // 11. Palaces of Queen Helena of Adiabene (Holyland Model Ophel / City of David ridge)
+  // Parthian-style multi-court palace with warm ochre/mud-brick plaster towers & stepped parapets
+  const [helX, helZ] = latLonToXZ(31.77455, 35.23615);
+  const helPod = createRetainingPodium(helX, helZ, 54, 48, mats, {
+    padClearance: 0.9,
+    skirtDepth: 5.5,
+    name: 'AdiabenePalacePodium',
+  });
+  group.add(helPod.podiumGroup);
+  const helGroup = new THREE.Group();
+  helGroup.name = 'AdiabenePalaces';
+  helGroup.position.set(helX, helPod.floorY, helZ);
+
+  const helWings: Array<[number, number, number, number, number]> = [
+    [48, 10.5, 11, 0, -16],
+    [48, 10.5, 11, 0, 16],
+    [11, 10.5, 42, -18.5, 0],
+    [11, 10.5, 42, 18.5, 0],
+  ];
+  for (const [w, h, d, dx, dz] of helWings) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.plasterHouse);
+    m.position.set(dx, h / 2, dz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    helGroup.add(m);
+  }
+  // Twin Parthian corner towers & central courtyard pool
+  for (const [tx, tz] of [[-18.5, -16], [18.5, 16]]) {
+    const pt = new THREE.Mesh(new THREE.BoxGeometry(11.5, 15.5, 11.5), mats.terraceStone);
+    pt.position.set(tx, 7.75, tz);
+    pt.castShadow = true;
+    helGroup.add(pt);
+    addMerlonRowX(helGroup, 10.5, 1.0, 15.5, tz + 5.1, mats, 2.5, 1.2, tx);
+    addMerlonRowX(helGroup, 10.5, 1.0, 15.5, tz - 5.1, mats, 2.5, 1.2, tx);
+  }
+  const helPool = new THREE.Mesh(new THREE.BoxGeometry(10, 0.45, 10), mats.waterPool);
+  helPool.position.set(0, 0.25, 0);
+  helGroup.add(helPool);
+  group.add(helGroup);
+
+  // 12. Upper Market (Agora) Colonnaded Plaza (Holyland Model Upper City east of Herod's Palace)
+  const [agoX, agoZ] = latLonToXZ(31.77605, 35.23055);
+  const agoPod = createRetainingPodium(agoX, agoZ, 56, 46, mats, {
+    padClearance: 0.7,
+    skirtDepth: 4.5,
+    name: 'UpperMarketAgoraPodium',
+  });
+  group.add(agoPod.podiumGroup);
+  const agoGroup = new THREE.Group();
+  agoGroup.name = 'UpperMarketAgora';
+  agoGroup.position.set(agoX, agoPod.floorY, agoZ);
+
+  for (const dz of [-19, 19]) {
+    const stoaRoof = new THREE.Mesh(new THREE.BoxGeometry(50, 0.9, 6.2), mats.dressedLimestone);
+    stoaRoof.position.set(0, 8.4, dz);
+    stoaRoof.castShadow = true;
+    agoGroup.add(stoaRoof);
+    for (let i = 0; i < 8; i++) {
+      const col = new THREE.Mesh(civicColGeom, mats.marbleWhite);
+      col.position.set(-22 + (i / 7) * 44, 4.1, dz + (dz < 0 ? 2.2 : -2.2));
+      col.castShadow = true;
+      agoGroup.add(col);
+    }
+  }
+  // Covered market stalls inside the Agora plaza
+  for (const sx of [-14, 0, 14]) {
+    const stall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.2, 5.0), mats.linenAwning);
+    stall.position.set(sx, 1.6, 0);
+    stall.castShadow = true;
+    agoGroup.add(stall);
+  }
+  group.add(agoGroup);
+
+  // 13. Tomb of Huldah (Ophel) & David's Tomb (Upper City / Mount Zion) from Holyland Model
+  const [hulX, hulZ] = latLonToXZ(31.77525, 35.23655);
+  const hulPod = createRetainingPodium(hulX, hulZ, 16, 16, mats, {
+    padClearance: 0.6,
+    skirtDepth: 4.5,
+    withParapetCoping: false,
+  });
+  group.add(hulPod.podiumGroup);
+  const hulGroup = new THREE.Group();
+  hulGroup.name = 'TombOfHuldah';
+  hulGroup.position.set(hulX, hulPod.floorY, hulZ);
+  const hulBase = new THREE.Mesh(new THREE.BoxGeometry(11, 6.5, 11), mats.dressedLimestone);
+  hulBase.position.y = 3.25;
+  hulBase.castShadow = true;
+  const hulDome = new THREE.Mesh(new THREE.ConeGeometry(5.8, 5.2, 4), mats.marbleWhite);
+  hulDome.position.y = 9.1;
+  hulDome.rotation.y = Math.PI / 4;
+  hulDome.castShadow = true;
+  hulGroup.add(hulBase, hulDome);
+  group.add(hulGroup);
+
+  const [davX, davZ] = latLonToXZ(31.77315, 35.23045);
+  const davPod = createRetainingPodium(davX, davZ, 22, 18, mats, {
+    padClearance: 0.7,
+    skirtDepth: 4.5,
+    withParapetCoping: false,
+  });
+  group.add(davPod.podiumGroup);
+  const davGroup = new THREE.Group();
+  davGroup.name = 'DavidsTomb';
+  davGroup.position.set(davX, davPod.floorY, davZ);
+  const davHall = new THREE.Mesh(new THREE.BoxGeometry(17, 8.2, 13), mats.ashlarWall);
+  davHall.position.y = 4.1;
+  davHall.castShadow = true;
+  const davPortal = createMonumentalPortal(6.2, 7.0, 2.2, mats, { withPediment: true });
+  davPortal.position.set(0, 0, 6.6);
+  davGroup.add(davHall, davPortal);
+  group.add(davGroup);
 
   return group;
 }

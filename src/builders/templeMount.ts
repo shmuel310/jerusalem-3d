@@ -175,6 +175,34 @@ export function buildTempleMountGroup(
   addWallPilastersAndParapet(nw, sw, -1, 0, 14.8);
   addWallPilastersAndParapet(nw, ne, 0, -1, 14.8);
 
+
+  // 1b. Four Holyland-Model Corner Pinnacle Turrets on the Temple Mount Platform
+  // (Including the iconic SE "Pinnacle of the Temple" overlooking the Kidron Valley)
+  const cornerSpecs: Array<[string, [number, number], number]> = [
+    ['TempleMountCornerSE', se, 19.5],
+    ['TempleMountCornerSW', sw, 18.5],
+    ['TempleMountCornerNE', ne, 18.5],
+    ['TempleMountCornerNW', nw, 17.5],
+  ];
+  for (const [cName, cpt, ch] of cornerSpecs) {
+    const cGroup = new THREE.Group();
+    cGroup.name = cName;
+    cGroup.position.set(cpt[0], platformTopY, cpt[1]);
+    const cw = 11.5;
+    const turret = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cw), mats.ashlarWall);
+    turret.position.y = ch / 2 - 1.0;
+    turret.castShadow = true;
+    turret.receiveShadow = true;
+    const tCornice = new THREE.Mesh(new THREE.BoxGeometry(cw + 1.1, 0.85, cw + 1.1), mats.dressedLimestone);
+    tCornice.position.y = ch - 0.6;
+    cGroup.add(turret, tCornice);
+    addMerlonRowX(cGroup, cw - 0.8, 1.1, ch - 0.15, cw / 2 - 0.55, mats, 2.6, 1.35);
+    addMerlonRowX(cGroup, cw - 0.8, 1.1, ch - 0.15, -cw / 2 + 0.55, mats, 2.6, 1.35);
+    addMerlonRowZ(cGroup, cw - 0.8, 1.1, cw / 2 - 0.55, ch - 0.15, mats, 2.6, 1.35);
+    addMerlonRowZ(cGroup, cw - 0.8, 1.1, -cw / 2 + 0.55, ch - 0.15, mats, 2.6, 1.35);
+    group.add(cGroup);
+  }
+
   // 2. Royal Stoa Basilica along Southern Wall (image_1904b6.jpg foreground left)
   // 162 profiled Corinthian columns, dense clerestory arcade, classical end pediments,
   // and gabled standing-seam lead-copper slate roof (strictly NO pre-AD 70 terracotta tiles)
@@ -245,8 +273,8 @@ export function buildTempleMountGroup(
     naveWall.castShadow = true;
     stoaGroup.add(naveWall);
 
-    addWindowRowX(stoaGroup, stoaLen - 12, 42, 2.0, 2.8, platformTopY + 18.0, stoaZ - 6.6, mats);
-    addWindowRowX(stoaGroup, stoaLen - 12, 42, 2.0, 2.8, platformTopY + 18.0, stoaZ + 6.6, mats);
+    addWindowRowX(stoaGroup, stoaLen - 14, 42, 2.0, 2.8, platformTopY + 18.0, stoaZ - 6.55, mats, stoaCenterX);
+    addWindowRowX(stoaGroup, stoaLen - 14, 42, 2.0, 2.8, platformTopY + 18.0, stoaZ + 6.55, mats, stoaCenterX);
 
     // Pitched Standing-Seam Lead-Copper Gable Roof over Central Nave (Extruded triangular prism)
     const gableW = 14.8;
@@ -269,14 +297,20 @@ export function buildTempleMountGroup(
     naveRoof.receiveShadow = true;
     stoaGroup.add(naveRoof);
 
-    // Classical Marble End Pediment Frames on East & West ends of Royal Stoa
+    // Classical Triangular Marble End Pediments on East & West ends of Royal Stoa (Holyland Model)
+    const pedGeom = new THREE.ExtrudeGeometry(gableShape, { depth: 1.4, bevelEnabled: false });
+    pedGeom.rotateY(Math.PI / 2);
+    pedGeom.translate(-0.7, 0, 0);
     for (const endSide of [-1, 1]) {
       const pedFrame = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 1.0, gableW + 1.2),
+        new THREE.BoxGeometry(1.6, 1.0, gableW + 1.8),
         mats.marbleWhite,
       );
-      pedFrame.position.set(stoaCenterX + endSide * (stoaLen / 2 + 0.6), platformTopY + 20.5, stoaZ);
-      stoaGroup.add(pedFrame);
+      pedFrame.position.set(stoaCenterX + endSide * (stoaLen / 2 + 0.7), platformTopY + 20.5, stoaZ);
+      const pedTympanum = new THREE.Mesh(pedGeom, mats.marbleWhite);
+      pedTympanum.position.set(stoaCenterX + endSide * (stoaLen / 2 + 0.8), platformTopY + 20.5, stoaZ);
+      pedTympanum.castShadow = true;
+      stoaGroup.add(pedFrame, pedTympanum);
     }
 
     // Subtle ridge cap beam along apex of Royal Stoa roof
@@ -473,9 +507,27 @@ export function buildTempleMountGroup(
   robPier.receiveShadow = true;
   group.add(robPier);
 
-  const robBridge = new THREE.Mesh(new THREE.BoxGeometry(24, 3.4, 15.5), mats.dressedLimestone);
-  robBridge.position.set(sw[0] - 10.5, platformTopY - 1.5, robZ);
+  // True semicircular vaulted Robinson's Arch springing from the Western Wall to the great pier
+  const robSpan = 22.0;
+  const robArchShape = new THREE.Shape();
+  robArchShape.moveTo(0, -14);
+  robArchShape.lineTo(robSpan, -14);
+  robArchShape.lineTo(robSpan, 0);
+  robArchShape.lineTo(0, 0);
+  robArchShape.closePath();
+  const robHole = new THREE.Path();
+  robHole.moveTo(2.5, -14.5);
+  robHole.lineTo(2.5, -7.5);
+  robHole.absarc(robSpan / 2, -7.5, 8.5, Math.PI, 0, true);
+  robHole.lineTo(robSpan - 2.5, -14.5);
+  robHole.closePath();
+  robArchShape.holes.push(robHole);
+  const robArchGeom = new THREE.ExtrudeGeometry(robArchShape, { depth: 15.5, bevelEnabled: false });
+  robArchGeom.translate(-robSpan / 2, 0, -15.5 / 2);
+  const robBridge = new THREE.Mesh(robArchGeom, mats.ashlarWall);
+  robBridge.position.set(sw[0] - 11.0, platformTopY, robZ);
   robBridge.castShadow = true;
+  robBridge.receiveShadow = true;
   group.add(robBridge);
 
   for (let a = 1; a <= 7; a++) {
@@ -545,7 +597,8 @@ export function buildTempleMountGroup(
     const tCrown = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.9, 9.0), mats.dressedLimestone);
     tCrown.position.set(1.5, towerH + 0.45, tz);
     shushanGroup.add(tCrown);
-    addMerlonRowZ(shushanGroup, 7.6, 1.0, 5.5, towerH + 0.9, mats, 2.4, 1.2);
+    addMerlonRowZ(shushanGroup, 7.6, 1.0, 5.5, towerH + 0.9, mats, 2.4, 1.2, tz);
+    addMerlonRowZ(shushanGroup, 7.6, 1.0, -2.5, towerH + 0.9, mats, 2.4, 1.2, tz);
   }
 
   // Central Shushan Gate portal with gilded arch lintel
