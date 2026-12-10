@@ -4,7 +4,6 @@ import {
   Check,
   Compass,
   Eye,
-  Footprints,
   Grid,
   Languages,
   Layers,
@@ -62,8 +61,6 @@ export const TopBar: React.FC = () => {
     hour,
     setHour,
     flyToPreset,
-    cameraMode,
-    toggleCameraMode,
   } = useAppStore();
 
   const [copied, setCopied] = useState(false);
@@ -137,20 +134,6 @@ export const TopBar: React.FC = () => {
             ))}
           </select>
         </div>
-
-        <button
-          type="button"
-          onClick={toggleCameraMode}
-          title={isZh ? '街道漫步模式（人眼高度）(V)' : 'Street-Level Walk Camera (V)'}
-          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-            cameraMode === 'walk'
-              ? 'bg-emerald-400 text-limestone-900 shadow'
-              : 'border border-gold-400/40 bg-gold-400/15 text-gold-400 hover:bg-gold-400/25'
-          }`}
-        >
-          <Footprints className="h-3.5 w-3.5" />
-          <span>{isZh ? '漫步' : 'Walk'}</span>
-        </button>
 
         <button
           type="button"

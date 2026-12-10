@@ -56,7 +56,6 @@ function AltarIncenseSmoke() {
     return arr;
   }, []);
 
-  // Altar sits ~45 m east of Sanctuary center along the 4.223 deg skewed axis
   const baseX = 27.5;
   const baseY = TEMPLE_MOUNT.esplanadeY + 13.6;
   const baseZ = -2.0;
@@ -78,7 +77,6 @@ function AltarIncenseSmoke() {
         dummy.updateMatrix();
         meshRef.current.setMatrixAt(i, dummy.matrix);
 
-        // Warm ember-lit tint near the altar transitioning to sunlit pale grey smoke aloft
         const warm = Math.max(0, 1 - life * 3.5);
         color.setRGB(
           0.86 + warm * 0.14,
@@ -212,7 +210,6 @@ function DuskNightTorches({ hour }: { hour: number }) {
 
   return (
     <group>
-      {/* Temple Sanctuary Porch & Altar Firelight */}
       <pointLight
         ref={light1}
         position={[24, TEMPLE_MOUNT.esplanadeY + 22, 0]}
@@ -220,7 +217,6 @@ function DuskNightTorches({ hour }: { hour: number }) {
         distance={260}
         decay={1.5}
       />
-      {/* Royal Stoa & Southern Steps Plaza Torch Glow */}
       <pointLight
         ref={light2}
         position={[12, TEMPLE_MOUNT.esplanadeY - 6, 265]}
@@ -228,7 +224,6 @@ function DuskNightTorches({ hour }: { hour: number }) {
         distance={220}
         decay={1.5}
       />
-      {/* Herod's Royal Palace Courtyard Torches */}
       <pointLight
         position={[palX, palY, palZ]}
         color="#ff9f45"
@@ -242,32 +237,18 @@ function DuskNightTorches({ hour }: { hour: number }) {
 
 /**
  * v3.0 Realistic Atmospheric Haze, Altar Smoke, Live Birds, Dusk Torches,
- * and Adaptive Post-Processing (N8AO tuned for Street-Level vs. Aerial + Filmic ACES + Bloom).
- * Sky dome & IBL reflections are powered by the Poly Haven CC0 HDRI in JerusalemScene.tsx.
+ * and Filmic Post-Processing (N8AO + Subtle HDR Bloom + Vignette + ACES Filmic).
  */
 export const CinematicAtmosphere: React.FC = () => {
   const hour = useAppStore((s) => s.hour);
-  const cameraMode = useAppStore((s) => s.cameraMode);
   const isNight = hour < 5.6 || hour > 18.8;
   const isGolden = (hour >= 5.6 && hour <= 8.0) || (hour >= 15.5 && hour <= 18.8);
 
   const fogColor = isNight ? '#0e1525' : isGolden ? '#dfccb2' : '#cfdbe6';
-  const fogDensity =
-    cameraMode === 'walk'
-      ? isNight
-        ? 0.00055
-        : isGolden
-          ? 0.00038
-          : 0.00028
-      : isNight
-        ? 0.00038
-        : isGolden
-          ? 0.00026
-          : 0.0002;
+  const fogDensity = isNight ? 0.00038 : isGolden ? 0.00026 : 0.0002;
 
   return (
     <>
-      {/* Subtle Mediterranean atmospheric light haze */}
       <fogExp2 attach="fog" args={[fogColor, fogDensity]} />
 
       {isNight && (
@@ -277,19 +258,17 @@ export const CinematicAtmosphere: React.FC = () => {
         </>
       )}
 
-      {/* Living World Atmosphere: Layered Altar Smoke, Embers, Soaring Birds & Dusk Torches */}
       <AltarIncenseSmoke />
       <SoaringBirds />
       <DuskNightTorches hour={hour} />
 
-      {/* Tuned Filmic Post-Processing Stack (Adaptive N8AO + Subtle HDR Bloom + Vignette + ACES) */}
       <PostFXErrorBoundary>
         <EffectComposer multisampling={4}>
           <N8AO
             halfRes
-            aoRadius={cameraMode === 'walk' ? 2.4 : 7.5}
-            distanceFalloff={cameraMode === 'walk' ? 0.85 : 1.15}
-            intensity={cameraMode === 'walk' ? 2.4 : 2.0}
+            aoRadius={7.5}
+            distanceFalloff={1.15}
+            intensity={2.0}
             color="#1c150e"
           />
           <Bloom

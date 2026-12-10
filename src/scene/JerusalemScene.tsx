@@ -5,9 +5,6 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   getJerusalemSunPosition,
-  PLAT_LOCAL,
-  PLAT_ORIGIN_OFFSET_X,
-  PLAT_ORIGIN_OFFSET_Z,
   TEMPLE_MOUNT,
   WORLD_EXTENT_X,
   WORLD_EXTENT_Z,
@@ -43,36 +40,6 @@ function getHdriUrl(): string {
   } catch {
     return './hdri/kloppenheim_06_puresky_1k.hdr';
   }
-}
-
-/**
- * Computes realistic walkable ground height at (x, z), seamlessly supporting:
- *  - Temple Mount Esplanade paving
- *  - Southern Monumental Steps ascent/descent
- *  - Bedrock DEM terrain everywhere else across Jerusalem
- */
-function getWalkGroundY(x: number, z: number): number {
-  const swX = PLAT_LOCAL.SW[0] + PLAT_ORIGIN_OFFSET_X;
-  const seX = PLAT_LOCAL.SE[0] + PLAT_ORIGIN_OFFSET_X;
-  const nwZ = PLAT_LOCAL.NW[1] + PLAT_ORIGIN_OFFSET_Z;
-  const swZ = PLAT_LOCAL.SW[1] + PLAT_ORIGIN_OFFSET_Z;
-  const stoaCenterX = (swX + seX) / 2;
-  const doubleGateX = stoaCenterX - 30;
-
-  // Inside Temple Mount Esplanade
-  if (x >= swX + 1.5 && x <= seX - 1.5 && z >= nwZ + 1.5 && z <= swZ - 1.5) {
-    return TEMPLE_MOUNT.esplanadeY + 0.15;
-  }
-
-  // On the Southern Monumental Steps (Double Gate)
-  if (Math.abs(x - doubleGateX) <= 33 && z >= swZ + 1.0 && z <= swZ + 31.5) {
-    const t = Math.max(0, Math.min(1, (z - (swZ + 1.0)) / 30.5));
-    const topY = TEMPLE_MOUNT.esplanadeY - 6.5;
-    const footY = getTerrainY(x, swZ + 32.5) + 0.5;
-    return topY * (1 - t) + footY * t;
-  }
-
-  return getTerrainY(x, z) + 0.55;
 }
 
 function BedrockTerrainAndPlinth({
@@ -290,10 +257,9 @@ function DistrictLabels() {
   const lang = useAppStore((s) => s.lang);
   const showLabels = useAppStore((s) => s.showLabels);
   const showDistricts = useAppStore((s) => s.showDistricts);
-  const cameraMode = useAppStore((s) => s.cameraMode);
   const selectLandmark = useAppStore((s) => s.selectLandmark);
 
-  if (!showLabels || !showDistricts || cameraMode === 'walk') return null;
+  if (!showLabels || !showDistricts) return null;
 
   return (
     <group>
@@ -327,7 +293,6 @@ function LandmarkPins() {
   const lang = useAppStore((s) => s.lang);
   const showLabels = useAppStore((s) => s.showLabels);
   const showHolyland66 = useAppStore((s) => s.showHolyland66);
-  const cameraMode = useAppStore((s) => s.cameraMode);
   const selectedId = useAppStore((s) => s.selectedLandmarkId);
   const selectLandmark = useAppStore((s) => s.selectLandmark);
 
@@ -340,7 +305,7 @@ function LandmarkPins() {
     [era, showHolyland66],
   );
 
-  if (!showLabels || cameraMode === 'walk') return null;
+  if (!showLabels) return null;
 
   return (
     <group>
@@ -375,144 +340,25 @@ function LandmarkPins() {
   );
 }
 
-/**
- * Dual-Mode Camera Controller:
- *  - Orbit Mode: smooth damped architectural orbit + fly-to presets
- *  - Street-Level Walk Mode: eye-level (1.75 m) WASD/Arrows walking + Shift sprint + mouse-drag look
- */
 function CameraController() {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { camera, gl } = useThree();
-  const cameraMode = useAppStore((s) => s.cameraMode);
-  const setCameraMode = useAppStore((s) => s.setCameraMode);
+  const { camera } = useThree();
   const cameraRequest = useAppStore((s) => s.cameraRequest);
   const clearCameraRequest = useAppStore((s) => s.clearCameraRequest);
-  const walkSpawnRequest = useAppStore((s) => s.walkSpawnRequest);
-  const clearWalkSpawnRequest = useAppStore((s) => s.clearWalkSpawnRequest);
-
   const desiredPos = useRef<THREE.Vector3 | null>(null);
   const desiredTarget = useRef<THREE.Vector3 | null>(null);
 
-  // Walk-mode state refs
-  const yawRef = useRef(0);
-  const pitchRef = useRef(0.1);
-  const keysRef = useRef<Record<string, boolean>>({});
-  const isDraggingRef = useRef(false);
-  const lastMouseRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const bobPhaseRef = useRef(0);
-  const euler = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
-  const forwardVec = useMemo(() => new THREE.Vector3(), []);
-  const rightVec = useMemo(() => new THREE.Vector3(), []);
-
   useEffect(() => {
-    if (cameraRequest && cameraMode === 'orbit') {
+    if (cameraRequest) {
       desiredPos.current = new THREE.Vector3(...cameraRequest.position);
       desiredTarget.current = new THREE.Vector3(...cameraRequest.target);
       clearCameraRequest();
     }
-  }, [cameraRequest, cameraMode, clearCameraRequest]);
-
-  // Apply street-level spawn point whenever entering or teleporting in Walk Mode
-  useEffect(() => {
-    if (cameraMode === 'walk' && walkSpawnRequest) {
-      const [sx, , sz] = walkSpawnRequest.position;
-      const groundY = getWalkGroundY(sx, sz);
-      camera.position.set(sx, groundY + 1.75, sz);
-      yawRef.current = walkSpawnRequest.yaw;
-      pitchRef.current = walkSpawnRequest.pitch ?? 0.08;
-      euler.set(pitchRef.current, yawRef.current, 0, 'YXZ');
-      camera.quaternion.setFromEuler(euler);
-      clearWalkSpawnRequest();
-    }
-  }, [cameraMode, walkSpawnRequest, camera, euler, clearWalkSpawnRequest]);
-
-  // Keyboard & mouse-drag listeners for Street-Level Walk Mode
-  useEffect(() => {
-    if (cameraMode !== 'walk') {
-      keysRef.current = {};
-      isDraggingRef.current = false;
-      return;
-    }
-
-    const dom = gl.domElement;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === 'Escape') {
-        setCameraMode('orbit');
-        return;
-      }
-      keysRef.current[e.code] = true;
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      isDraggingRef.current = true;
-      lastMouseRef.current = { x: e.clientX, y: e.clientY };
-    };
-    const onPointerUp = () => {
-      isDraggingRef.current = false;
-    };
-    const onPointerMove = (e: PointerEvent) => {
-      if (!isDraggingRef.current) return;
-      const dx = e.clientX - lastMouseRef.current.x;
-      const dy = e.clientY - lastMouseRef.current.y;
-      lastMouseRef.current = { x: e.clientX, y: e.clientY };
-      yawRef.current -= dx * 0.0038;
-      pitchRef.current = Math.max(-1.15, Math.min(1.15, pitchRef.current - dy * 0.0034));
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    dom.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointermove', onPointerMove);
-
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      dom.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointermove', onPointerMove);
-    };
-  }, [cameraMode, gl.domElement, setCameraMode]);
+  }, [cameraRequest, clearCameraRequest]);
 
   useFrame((_, delta) => {
-    const dt = Math.min(0.05, delta);
-
-    if (cameraMode === 'walk') {
-      const k = keysRef.current;
-      const moveF = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
-      const moveR = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
-      const speed = k.ShiftLeft || k.ShiftRight ? 16.5 : 7.2;
-
-      euler.set(pitchRef.current, yawRef.current, 0, 'YXZ');
-      camera.quaternion.setFromEuler(euler);
-
-      if (moveF !== 0 || moveR !== 0) {
-        forwardVec.set(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
-        rightVec.set(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
-        const len = Math.hypot(moveF, moveR) || 1;
-        const stepX = ((forwardVec.x * moveF + rightVec.x * moveR) / len) * speed * dt;
-        const stepZ = ((forwardVec.z * moveF + rightVec.z * moveR) / len) * speed * dt;
-
-        const nextX = Math.max(-860, Math.min(860, camera.position.x + stepX));
-        const nextZ = Math.max(-860, Math.min(860, camera.position.z + stepZ));
-        camera.position.x = nextX;
-        camera.position.z = nextZ;
-        bobPhaseRef.current += dt * (k.ShiftLeft || k.ShiftRight ? 11.5 : 7.5);
-      }
-
-      const groundY = getWalkGroundY(camera.position.x, camera.position.z);
-      const headBob = moveF !== 0 || moveR !== 0 ? Math.sin(bobPhaseRef.current) * 0.075 : 0;
-      const targetY = groundY + 1.75 + headBob;
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, Math.min(1, dt * 10));
-      return;
-    }
-
-    // Orbit Mode smooth fly-to transition
     if (!desiredPos.current || !desiredTarget.current || !controlsRef.current) return;
-    const alpha = Math.min(1, dt * 3.5);
+    const alpha = Math.min(1, delta * 3.5);
     camera.position.lerp(desiredPos.current, alpha);
     controlsRef.current.target.lerp(desiredTarget.current, alpha);
     controlsRef.current.update();
@@ -526,8 +372,6 @@ function CameraController() {
     }
   });
 
-  if (cameraMode === 'walk') return null;
-
   return (
     <OrbitControls
       ref={controlsRef}
@@ -535,7 +379,7 @@ function CameraController() {
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={Math.PI / 2 - 0.02}
-      minDistance={12}
+      minDistance={14}
       maxDistance={1900}
       target={[-120, 15, 60]}
     />
@@ -565,17 +409,13 @@ function FallbackIblEnvironment({ isNight, isGolden }: { isNight: boolean; isGol
 }
 
 /**
- * Phase 1 Realistic HDRI Sky & Sun Lighting + Adaptive Street-Level Soft Shadows.
+ * Phase 1 Realistic HDRI Sky & Sun Lighting + 4K Soft Shadows.
  * Uses Poly Haven CC0 `kloppenheim_06_puresky_1k.hdr` for physically-based sky & reflections.
  */
 function DynamicSolarLighting() {
   const hour = useAppStore((s) => s.hour);
-  const cameraMode = useAppStore((s) => s.cameraMode);
   const sunPos = useMemo(() => getJerusalemSunPosition(hour, 950), [hour]);
   const hdriUrl = useMemo(() => getHdriUrl(), []);
-  const lightRef = useRef<THREE.DirectionalLight | null>(null);
-  const targetObj = useMemo(() => new THREE.Object3D(), []);
-  const { camera } = useThree();
 
   const isNight = hour < 5.6 || hour > 18.8;
   const isGolden = (hour >= 5.6 && hour <= 8.0) || (hour >= 15.5 && hour <= 18.8);
@@ -586,36 +426,8 @@ function DynamicSolarLighting() {
   const bounceIntensity = isNight ? 0.14 : isGolden ? 0.52 : 0.44;
   const envIntensity = isNight ? 0.22 : isGolden ? 0.88 : 1.0;
 
-  // Keep the high-res 4K shadow frustum tightly focused around the walker in Street-Level Mode
-  useFrame(() => {
-    const light = lightRef.current;
-    if (!light) return;
-    const frustum = cameraMode === 'walk' ? 165 : 1050;
-    const cx = cameraMode === 'walk' ? camera.position.x : 0;
-    const cy = cameraMode === 'walk' ? camera.position.y : 0;
-    const cz = cameraMode === 'walk' ? camera.position.z : 0;
-
-    targetObj.position.set(cx, cy, cz);
-    targetObj.updateMatrixWorld();
-    light.target = targetObj;
-    light.position.set(cx + sunPos[0] * (cameraMode === 'walk' ? 0.45 : 1), Math.max(120, cy + sunPos[1] * (cameraMode === 'walk' ? 0.45 : 1)), cz + sunPos[2] * (cameraMode === 'walk' ? 0.45 : 1));
-
-    const cam = light.shadow.camera;
-    if (cam.right !== frustum) {
-      cam.left = -frustum;
-      cam.right = frustum;
-      cam.top = frustum;
-      cam.bottom = -frustum;
-      cam.far = cameraMode === 'walk' ? 1200 : 2600;
-      cam.updateProjectionMatrix();
-    }
-  });
-
   return (
     <>
-      <primitive object={targetObj} />
-
-      {/* Poly Haven CC0 Realistic Photographic HDRI Sky Dome & IBL Reflections */}
       <Suspense fallback={<FallbackIblEnvironment isNight={isNight} isGolden={isGolden} />}>
         <Environment
           files={hdriUrl}
@@ -626,12 +438,9 @@ function DynamicSolarLighting() {
         />
       </Suspense>
 
-      {/* Cool Mediterranean azure sky zenith vs warm ochre Jerusalem limestone ground bounce */}
       <hemisphereLight args={[isGolden ? '#e6cfb3' : '#c8dff5', '#735c40', hemiIntensity]} />
 
-      {/* Primary 4K Soft-Shadow Solar Key Light */}
       <directionalLight
-        ref={lightRef}
         position={[sunPos[0], Math.max(165, sunPos[1]), sunPos[2]]}
         intensity={sunIntensity}
         color={sunColor}
@@ -649,7 +458,6 @@ function DynamicSolarLighting() {
         shadow-radius={2.4}
       />
 
-      {/* Warm Limestone Indirect Bounce Fill Light */}
       <directionalLight
         position={[-sunPos[0] * 0.6, 260, -sunPos[2] * 0.6]}
         intensity={bounceIntensity}
@@ -670,7 +478,7 @@ export const JerusalemScene: React.FC = () => {
         localClippingEnabled: true,
         toneMapping: THREE.NoToneMapping, // ACES Filmic applied inside EffectComposer
       }}
-      camera={{ position: [740, 480, 760], fov: 44, near: 0.35, far: 6200 }}
+      camera={{ position: [740, 480, 760], fov: 44, near: 0.5, far: 6200 }}
       className="h-full w-full"
     >
       <DynamicSolarLighting />

@@ -292,6 +292,7 @@ const cc0RequiredFiles = [
     'sandstone_blocks_05',
     'white_sandstone_blocks_02',
     'stone_tiles_02',
+    'dirt',
     'rocks_ground_02',
     'weathered_brown_planks',
     'fabric_pattern_07',

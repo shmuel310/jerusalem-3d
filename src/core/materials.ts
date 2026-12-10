@@ -125,9 +125,8 @@ function loadCC0PBRTriplet(
 }
 
 /**
- * Injects world-space dual-octave procedural weathering & macro-variation into a PBR material
- * so large ashlar walls, courtyard flagstones, and hillsides never visibly tile or repeat.
- * Works cleanly with both standard meshes and InstancedMesh.
+ * Injects world-space dual-octave procedural weathering & macro-variation into architectural PBR
+ * materials so large ashlar walls and courtyard flagstones never visibly tile or repeat.
  */
 function applyAntiTilingVariation(
   material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
@@ -202,10 +201,87 @@ float macroNoise(vec3 x) {
 }
 
 /**
+ * Multi-scale rotated non-harmonic UV terrain sampler + Judean limestone contour strata.
+ * Samples the soil albedo at 3 non-harmonic scales rotated by 37° and 71° and blends them
+ * with smooth world-space FBM noise so aerial & close-up land views show zero tiling patterns.
+ */
+function applyTerrainAntiTiling(material: THREE.MeshStandardMaterial): void {
+  material.customProgramCacheKey = () => 'terrain-no-tile-v3-2';
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vTerrainWorldPos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vTerrainWorldPos;
+float tHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float tNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = tHash(i);
+  float b = tHash(i + vec2(1.0, 0.0));
+  float c = tHash(i + vec2(0.0, 1.0));
+  float d = tHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+vec2 tRot(vec2 uv, float c, float s) {
+  return vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+  vec2 wXZ = vTerrainWorldPos.xz;
+  float blend1 = tNoise(wXZ * 0.0085 + vec2(3.1, 7.4));
+  float blend2 = tNoise(wXZ * 0.0038 + vec2(19.3, 11.2));
+  float macroPatch = tNoise(wXZ * 0.0024 + vec2(41.7, 23.9)) * 0.65
+                   + tNoise(wXZ * 0.011 + vec2(5.2, 13.8)) * 0.35;
+
+  // 3 non-harmonic rotated scales eliminate all grid/polka-dot repetition
+  vec2 uvA = vMapUv * 1.0;
+  vec2 uvB = tRot(vMapUv * 0.43, 0.7986, 0.6018) + vec2(0.37, 0.61);
+  vec2 uvC = tRot(vMapUv * 0.17, 0.3256, 0.9455) + vec2(0.71, 0.23);
+
+  vec4 texA = texture2D(map, uvA);
+  vec4 texB = texture2D(map, uvB);
+  vec4 texC = texture2D(map, uvC);
+
+  vec4 sampledDiffuseColor = mix(mix(texA, texB, smoothstep(0.25, 0.75, blend1)), texC, 0.42 * smoothstep(0.2, 0.8, blend2));
+
+  // Subtle Judean limestone contour strata & dry Mediterranean earth patches
+  float strata = sin(vTerrainWorldPos.y * 0.26 + macroPatch * 3.2) * 0.5 + 0.5;
+  vec3 limestoneTint = vec3(1.12, 1.07, 0.96);
+  vec3 terraRossaTint = vec3(0.94, 0.86, 0.76);
+  vec3 groundTint = mix(terraRossaTint, limestoneTint, macroPatch * 0.7 + strata * 0.3);
+  sampledDiffuseColor.rgb *= groundTint;
+
+  diffuseColor *= sampledDiffuseColor;
+#endif`,
+      );
+  };
+}
+
+/**
  * Builds the v3.0 Realistic PBR material suite for Second Temple Jerusalem.
  * Combines real CC0 photogrammetry scans from Poly Haven (sandstone ashlar, dressed limestone,
- * courtyard stone tiles, Judean rocky soil, weathered cedar wood, woven linen) with world-space
- * anti-tiling macro-variation shaders, plus 4K specialty maps for marble, 24k gold, bronze,
+ * courtyard stone tiles, fine-grained Judean soil/dirt, weathered cedar wood, woven linen)
+ * with world-space anti-tiling shaders, plus 4K specialty maps for marble, 24k gold, bronze,
  * metal roofing, plaster, and animated water ripples.
  * Strictly avoids red terracotta roof tiles on the Royal Stoa (Ritmeyer p. 69; Notley p. 89).
  */
@@ -220,12 +296,13 @@ export function createMuseumMaterials(
   const cc0Dressed = loadCC0PBRTriplet('white_sandstone_blocks_02', 2.5, 2.0, anisotropy);
   const cc0Steps = loadCC0PBRTriplet('white_sandstone_blocks_02', 3.0, 1.5, anisotropy);
   const cc0Paving = loadCC0PBRTriplet('stone_tiles_02', 2.0, 2.0, anisotropy);
-  const cc0Soil = loadCC0PBRTriplet('rocks_ground_02', 34, 34, anisotropy);
+  const cc0Dirt = loadCC0PBRTriplet('dirt', 18, 18, anisotropy);
+  const cc0Rocks = loadCC0PBRTriplet('rocks_ground_02', 2, 2, anisotropy);
   const cc0Wood = loadCC0PBRTriplet('weathered_brown_planks', 2, 2, anisotropy);
   const cc0Fabric = loadCC0PBRTriplet('fabric_pattern_07', 2, 2, anisotropy);
   const cc0Terrace = loadCC0PBRTriplet('sandstone_blocks_05', 2.2, 1.4, anisotropy);
 
-  // Retained 4K specialty procedural/photographic maps
+  // Retained 4K specialty maps
   const marble = load4KPBRTriplet('temple-marble-4k', 2, 2, anisotropy);
   const gold = load4KPBRTriplet('gilded-gold-4k', 2, 2, anisotropy);
   const bronze = load4KPBRTriplet('corinthian-bronze-4k', 2, 2, anisotropy);
@@ -311,22 +388,19 @@ export function createMuseumMaterials(
     roughStrength: 0.22,
   });
 
+  // Non-repeating Judean limestone & dry earth terrain using fine-grained CC0 dirt + 3-scale rotated blending
   const bedrockTerrain = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cc0Soil.map,
-    normalMap: cc0Soil.normalMap,
-    normalScale: new THREE.Vector2(1.25, 1.25),
-    roughnessMap: cc0Soil.roughnessMap,
+    color: '#e8dcc6',
+    map: cc0Dirt.map,
+    normalMap: cc0Dirt.normalMap,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughnessMap: cc0Dirt.roughnessMap,
     roughness: 0.94,
     metalness: 0.0,
-    envMapIntensity: 0.78,
+    envMapIntensity: 0.72,
   });
-  applyAntiTilingVariation(bedrockTerrain, {
-    key: 'terrain',
-    scale: 0.014,
-    colorStrength: 0.2,
-    roughStrength: 0.14,
-  });
+  applyTerrainAntiTiling(bedrockTerrain);
 
   const plasterHouse = new THREE.MeshStandardMaterial({
     color: '#eee2cd',
@@ -366,7 +440,6 @@ export function createMuseumMaterials(
     ashlarWall,
     dressedLimestone,
     wornStepStone,
-    // Physical cut-stone sheen for Herod's Temple Sanctuary & Corinthian columns
     marbleWhite: new THREE.MeshPhysicalMaterial({
       color: '#fcf8f0',
       map: marble.map,
@@ -380,7 +453,6 @@ export function createMuseumMaterials(
       envMapIntensity: 1.25,
       clippingPlanes,
     }),
-    // Radiant sunlit 24k hammered gold leaf calibrated for HDRI reflections & HDR Bloom
     gildedGold: new THREE.MeshPhysicalMaterial({
       color: '#ffe078',
       emissive: '#6e4c0e',
@@ -409,7 +481,6 @@ export function createMuseumMaterials(
       envMapIntensity: 1.3,
       clippingPlanes,
     }),
-    // Weathered standing-seam lead-copper slate roof for Royal Stoa (NO terracotta tiles before AD 70)
     metalRoof: new THREE.MeshStandardMaterial({
       color: '#717d7a',
       map: metalRoofTex.map,
@@ -421,7 +492,6 @@ export function createMuseumMaterials(
       envMapIntensity: 1.2,
     }),
     plasterHouse,
-    // Warm ochre fired/mud-brick plaster for Queen Helena of Adiabene's Parthian-style palaces
     parthianBrick: new THREE.MeshStandardMaterial({
       color: '#cfa374',
       map: plaster.map,
@@ -434,7 +504,6 @@ export function createMuseumMaterials(
     }),
     esplanadePaving,
     bedrockTerrain,
-    // Animated 4K normal-mapped physical water with Fresnel HDRI sky reflections
     waterPool: new THREE.MeshPhysicalMaterial({
       color: '#1b5d6c',
       normalMap: waterNormalMap,
@@ -473,10 +542,10 @@ export function createMuseumMaterials(
     }),
     quarryStone: new THREE.MeshStandardMaterial({
       color: '#d8ccb4',
-      map: cc0Soil.map,
-      normalMap: cc0Soil.normalMap,
-      normalScale: new THREE.Vector2(1.45, 1.45),
-      roughnessMap: cc0Soil.roughnessMap,
+      map: cc0Rocks.map,
+      normalMap: cc0Rocks.normalMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: cc0Rocks.roughnessMap,
       roughness: 0.94,
       metalness: 0.0,
       envMapIntensity: 0.8,
@@ -499,7 +568,6 @@ export function createMuseumMaterials(
       metalness: 0.02,
       clippingPlanes,
     }),
-    // Scanned CC0 weathered cedar wood planks
     cedarWood: new THREE.MeshStandardMaterial({
       color: '#8c6544',
       map: cc0Wood.map,
@@ -521,7 +589,6 @@ export function createMuseumMaterials(
       metalness: 0.06,
       side: THREE.DoubleSide,
     }),
-    // Outer Babylonian woven tapestry hanging at the Sanctuary Porch entrance (Josephus War 5.212)
     tapestryVeil: new THREE.MeshStandardMaterial({
       color: '#6b2645',
       emissive: '#220b18',
@@ -533,7 +600,6 @@ export function createMuseumMaterials(
       metalness: 0.08,
       side: THREE.DoubleSide,
     }),
-    // HDR emissive fire embers triggering subtle Bloom
     emberGlow: new THREE.MeshStandardMaterial({
       color: '#ff6e26',
       emissive: '#ff5514',
@@ -541,7 +607,6 @@ export function createMuseumMaterials(
       roughness: 0.5,
       toneMapped: false,
     }),
-    // Scanned CC0 woven linen awning fabric
     linenAwning: new THREE.MeshStandardMaterial({
       color: '#e6d7bd',
       map: cc0Fabric.map,
