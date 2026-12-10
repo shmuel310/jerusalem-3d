@@ -31,15 +31,16 @@ const toWorld = (pt: readonly [number, number]): [number, number] => [
 
 /**
  * Museum-grade Three.js builder for Herod's Temple Mount platform styled after the
- * Israel Museum Holyland Model (image_1904b6.jpg):
+ * Israel Museum Holyland Model & Leen Ritmeyer's Herodian Temple Mount reconstructions:
  *  - Exact surveyed irregular quadrilateral (W 485 m, E 460.25 m, N 315.0 m, S 280.0 m)
- *  - Recessed Herodian upper-wall pilasters & continuous crenelated battlement parapet
+ *  - Recessed Herodian upper-wall pilasters, corner pinnacle turrets & continuous crenelated parapet
  *  - Royal Stoa with 162 Corinthian columns, dense clerestory arcade, classical end pediments,
- *    and standing-seam lead-copper gabled/hipped roof (NO pre-AD 70 terracotta tiles)
- *  - Dense rhythmic Corinthian double porticoes (Solomon's Porch, Western, Northern)
- *  - Twin-towered Shushan Gate + vaulted semicircular double-arch bridge landing cleanly on a
- *    walled terraced stone road descending into the Kidron Valley (NO bridge going to nowhere!)
- *  - Sculpted craggy rock cliff under Antonia Fortress with 4 articulated watchtowers & causeway
+ *    and standing-seam lead-copper gabled roof (NO pre-AD 70 terracotta tiles)
+ *  - All 4 Western Wall Gates (Warren's Gate, Wilson's Arch Multi-Arch Aqueduct Viaduct,
+ *    Barclay's Gate, Robinson's Arch Vaulted Southwestern Access Staircase)
+ *  - Southern Double & Triple Gates + Ophel Public Building & Ritual Bathing Complex
+ *  - Northern Wall Tadi Gate + fortified Pool of Israel (Birket Israel) moat reservoir
+ *  - Antonia Fortress on sculpted craggy rock cliff with inner barrack courtyard & twin portico stairways
  */
 export function buildTempleMountGroup(
   mats: MuseumMaterialSet,
@@ -87,7 +88,7 @@ export function buildTempleMountGroup(
   retainingMesh.name = 'HerodianRetainingWalls';
   group.add(retainingMesh);
 
-  // Clean grid-aligned Esplanade paving cap (world-space planar UVs — zero diagonal streaking)
+  // Clean grid-aligned Esplanade paving cap
   const pavingGeom = new THREE.ShapeGeometry(shape);
   pavingGeom.rotateX(Math.PI / 2);
   const pPos = pavingGeom.attributes.position;
@@ -104,7 +105,7 @@ export function buildTempleMountGroup(
   pavingMesh.name = 'EsplanadePaving';
   group.add(pavingMesh);
 
-  // Flush Herodian Upper-Wall Recessed Pilasters & Continuous Crenelated Parapet (image_1904b6.jpg)
+  // Flush Herodian Upper-Wall Recessed Pilasters & Continuous Crenelated Parapet
   const addWallPilastersAndParapet = (
     p0: [number, number],
     p1: [number, number],
@@ -118,7 +119,6 @@ export function buildTempleMountGroup(
     const angle = Math.atan2(dx, dz);
     const count = Math.floor(len / 8.0);
 
-    // Flush limestone pilasters hugging the exterior face of the upper wall
     const pilGeom = new THREE.BoxGeometry(1.3, wallHeightAbovePlat - 0.6, 1.8);
     const inst = new THREE.InstancedMesh(pilGeom, mats.ashlarWall, count);
     inst.castShadow = true;
@@ -138,7 +138,6 @@ export function buildTempleMountGroup(
     inst.instanceMatrix.needsUpdate = true;
     group.add(inst);
 
-    // Continuous stringcourse molding & upper coping along the retaining wall
     const midX = (p0[0] + p1[0]) / 2;
     const midZ = (p0[1] + p1[1]) / 2;
     const stringcourse = new THREE.Mesh(
@@ -149,7 +148,6 @@ export function buildTempleMountGroup(
     stringcourse.rotation.y = angle;
     group.add(stringcourse);
 
-    // Continuous crenelated merlons along the top of the perimeter wall
     const merlonCount = Math.floor(len / 3.8);
     const merlonGeom = new THREE.BoxGeometry(1.1, 1.3, 1.8);
     const mInst = new THREE.InstancedMesh(merlonGeom, mats.dressedLimestone, merlonCount);
@@ -175,9 +173,7 @@ export function buildTempleMountGroup(
   addWallPilastersAndParapet(nw, sw, -1, 0, 14.8);
   addWallPilastersAndParapet(nw, ne, 0, -1, 14.8);
 
-
   // 1b. Four Holyland-Model Corner Pinnacle Turrets on the Temple Mount Platform
-  // (Including the iconic SE "Pinnacle of the Temple" overlooking the Kidron Valley)
   const cornerSpecs: Array<[string, [number, number], number]> = [
     ['TempleMountCornerSE', se, 19.5],
     ['TempleMountCornerSW', sw, 18.5],
@@ -203,9 +199,7 @@ export function buildTempleMountGroup(
     group.add(cGroup);
   }
 
-  // 2. Royal Stoa Basilica along Southern Wall (image_1904b6.jpg foreground left)
-  // 162 profiled Corinthian columns, dense clerestory arcade, classical end pediments,
-  // and gabled standing-seam lead-copper slate roof (strictly NO pre-AD 70 terracotta tiles)
+  // 2. Royal Stoa Basilica along Southern Wall (162 Corinthian columns, NO pre-AD 70 terracotta tiles)
   const stoaGroup = new THREE.Group();
   stoaGroup.name = 'RoyalStoa';
   const stoaLen = 268;
@@ -219,7 +213,6 @@ export function buildTempleMountGroup(
   stoaBack.receiveShadow = true;
   stoaGroup.add(stoaBack);
 
-  // 162 Profiled Corinthian Columns (4 rows)
   const stoaColGeom = createCorinthianColumnGeometry(0.74, 0.64, 13.8, 14);
   const stoaCols = new THREE.InstancedMesh(stoaColGeom, mats.marbleWhite, TEMPLE_MOUNT.royalStoaColumns);
   stoaCols.castShadow = true;
@@ -241,7 +234,6 @@ export function buildTempleMountGroup(
   stoaCols.instanceMatrix.needsUpdate = true;
   stoaGroup.add(stoaCols);
 
-  // Classical entablature beams over all 4 colonnade rows
   for (let r = 0; r < 4; r++) {
     const h = r === 1 || r === 2 ? 18.2 : 13.8;
     const beam = new THREE.Mesh(new THREE.BoxGeometry(stoaLen + 1.0, 1.35, 1.8), mats.marbleWhite);
@@ -251,7 +243,6 @@ export function buildTempleMountGroup(
   }
 
   if (opts.showRoofs) {
-    // Sloped side-aisle standing-seam lead-copper roofs (flanking the central nave)
     for (const side of [-1, 1]) {
       const aisleRoof = new THREE.Mesh(
         new THREE.BoxGeometry(stoaLen + 2.4, 0.9, 13.5),
@@ -264,7 +255,6 @@ export function buildTempleMountGroup(
       stoaGroup.add(aisleRoof);
     }
 
-    // Raised Central Clerestory Nave with dense window arcade
     const naveWall = new THREE.Mesh(
       new THREE.BoxGeometry(stoaLen - 1.5, 5.4, 13.0),
       mats.dressedLimestone,
@@ -276,7 +266,6 @@ export function buildTempleMountGroup(
     addWindowRowX(stoaGroup, stoaLen - 14, 42, 2.0, 2.8, platformTopY + 18.0, stoaZ - 6.55, mats, stoaCenterX);
     addWindowRowX(stoaGroup, stoaLen - 14, 42, 2.0, 2.8, platformTopY + 18.0, stoaZ + 6.55, mats, stoaCenterX);
 
-    // Pitched Standing-Seam Lead-Copper Gable Roof over Central Nave (Extruded triangular prism)
     const gableW = 14.8;
     const gableH = 3.8;
     const gableShape = new THREE.Shape();
@@ -297,7 +286,6 @@ export function buildTempleMountGroup(
     naveRoof.receiveShadow = true;
     stoaGroup.add(naveRoof);
 
-    // Classical Triangular Marble End Pediments on East & West ends of Royal Stoa (Holyland Model)
     const pedGeom = new THREE.ExtrudeGeometry(gableShape, { depth: 1.4, bevelEnabled: false });
     pedGeom.rotateY(Math.PI / 2);
     pedGeom.translate(-0.7, 0, 0);
@@ -313,7 +301,6 @@ export function buildTempleMountGroup(
       stoaGroup.add(pedFrame, pedTympanum);
     }
 
-    // Subtle ridge cap beam along apex of Royal Stoa roof
     const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(stoaLen + 2.4, 0.55, 0.7), mats.dressedLimestone);
     ridgeCap.position.set(stoaCenterX, platformTopY + 20.5 + gableH + 0.1, stoaZ);
     stoaGroup.add(ridgeCap);
@@ -348,7 +335,6 @@ export function buildTempleMountGroup(
     wall.receiveShadow = true;
     pGroup.add(wall);
 
-    // Heavy classical entablature beam & cornice on courtyard side
     const archBeam = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.5, len), mats.marbleWhite);
     archBeam.position.set(
       midX + inwardX * 13.8,
@@ -375,7 +361,6 @@ export function buildTempleMountGroup(
       pGroup.add(roof);
     }
 
-    // Tighter 5.4 m spacing matches the dense rhythmic colonnades in image_1904b6.jpg
     const count = Math.floor(len / 5.4);
     const inst = new THREE.InstancedMesh(porticoColGeom, mats.marbleWhite, count * 2);
     inst.castShadow = true;
@@ -406,7 +391,19 @@ export function buildTempleMountGroup(
   addPortico('WesternPortico', [sw[0] + 1, sw[1] - 40], [nw[0] + 1, nw[1] + 2], 1, 0);
   addPortico('NorthernPortico', [nw[0] + 2, nw[1] + 1], [ne[0] - 2, ne[1] + 1], 0, 1);
 
-  // 4. Southern 30-Step Monumental Stairs, Double & Triple Gates + Grounded Mikva'ot
+  // Northern Wall Tadi Gate (triangular-lintel gate noted by Josephus & Middot 1:3)
+  const northMidX = (nw[0] + ne[0]) / 2 + 25;
+  const northMidZ = (nw[1] + ne[1]) / 2 + 2;
+  const tadiGate = createMonumentalPortal(8.4, 10.5, 4.2, mats, {
+    withBronzeDoors: true,
+    withPediment: true,
+    name: 'TadiGateNorth',
+  });
+  tadiGate.position.set(northMidX, platformTopY, northMidZ);
+  tadiGate.rotation.y = Math.PI;
+  group.add(tadiGate);
+
+  // 4. Southern 30-Step Monumental Stairs, Double & Triple Gates + Ophel Public Building & Mikva'ot
   const doubleGateX = stoaCenterX - 30;
   const tripleGateX = stoaCenterX + 68;
   const southStairBaseY = sampleFootprintStats(doubleGateX, sw[1] + 18, 66, 28, 0, 4).minY - 1.5;
@@ -447,8 +444,25 @@ export function buildTempleMountGroup(
     group.add(tgPortal);
   }
 
+  // Ophel Public Building & Ritual Bathhouse between Double Gate & Triple Gate (Ritmeyer BAR)
+  const ophelPubX = (doubleGateX + tripleGateX) / 2 + 4;
+  const ophelPubZ = sw[1] + 28;
+  const ophelPubPod = createRetainingPodium(ophelPubX, ophelPubZ, 32, 22, mats, {
+    padClearance: 0.6,
+    skirtDepth: 4.5,
+    name: 'OphelPublicBuildingPodium',
+  });
+  const ophelPubHall = new THREE.Mesh(new THREE.BoxGeometry(28, 8.2, 18), mats.dressedLimestone);
+  ophelPubHall.position.set(0, ophelPubPod.floorY + 4.1, 0);
+  ophelPubHall.castShadow = true;
+  ophelPubHall.receiveShadow = true;
+  const ophelPubCornice = new THREE.Mesh(new THREE.BoxGeometry(29.2, 0.8, 19.2), mats.marbleWhite);
+  ophelPubCornice.position.set(0, ophelPubPod.floorY + 8.5, 0);
+  ophelPubPod.podiumGroup.add(ophelPubHall, ophelPubCornice);
+  group.add(ophelPubPod.podiumGroup);
+
   for (const mx of [stoaCenterX - 78, stoaCenterX - 62, stoaCenterX + 18]) {
-    const { podiumGroup, floorY } = createRetainingPodium(mx, sw[1] + 38, 12, 12, mats, {
+    const { podiumGroup, floorY } = createRetainingPodium(mx, sw[1] + 44, 12, 12, mats, {
       padClearance: 0.4,
       skirtDepth: 3.0,
       name: 'SouthernMikveh',
@@ -496,7 +510,7 @@ export function buildTempleMountGroup(
     group.add(podiumGroup);
   }
 
-  // 6. Robinson's Arch Great Pier + Monumental Vault + 7 Descending Arches
+  // 6. Robinson's Arch Great Pier + Monumental Vault + 7 Arched Descending Staircase Viaduct
   const robZ = sw[1] - 18;
   const robStats = sampleFootprintStats(sw[0] - 22, robZ, 16, 18, 0, 3);
   const robBaseY = robStats.minY - 3.0;
@@ -530,62 +544,151 @@ export function buildTempleMountGroup(
   robBridge.receiveShadow = true;
   group.add(robBridge);
 
-  for (let a = 1; a <= 7; a++) {
-    const az = robZ + a * 11.5;
-    const pierStats = sampleFootprintStats(sw[0] - 22, az, 12, 9, 0, 3);
-    const topY = platformTopY - a * 2.5;
-    const baseY = pierStats.minY - 3.0;
-    const ah = Math.max(4.5, topY - baseY);
-    const archPier = new THREE.Mesh(new THREE.BoxGeometry(11.5, ah, 8.8), mats.ashlarWall);
-    archPier.position.set(sw[0] - 22, baseY + ah / 2, az);
-    archPier.castShadow = true;
-    archPier.receiveShadow = true;
-    group.add(archPier);
-  }
+  // Southwestern Access Staircase: 7 graduated arched vaults + continuous stepped stair deck
+  const robStairGroup = new THREE.Group();
+  robStairGroup.name = 'SouthwesternAccessStaircase';
+  const stairRunLen = 78;
+  const stairTopY = platformTopY - 0.8;
+  const stairEndY = getTerrainY(sw[0] - 22, robZ + stairRunLen) + 1.4;
+  const stairLowY = Math.min(robBaseY, stairEndY - 8);
 
-  for (const wz of [125, -55]) {
+  const rsShape = new THREE.Shape();
+  rsShape.moveTo(0, stairLowY);
+  rsShape.lineTo(stairRunLen, stairLowY);
+  rsShape.lineTo(stairRunLen, stairEndY);
+  rsShape.lineTo(0, stairTopY);
+  rsShape.closePath();
+
+  // Punch 6 graduated semicircular stone arches beneath the descending staircase (Holyland Model)
+  for (let a = 0; a < 6; a++) {
+    const az = 8.5 + a * 11.5;
+    const deckAtA = stairTopY + ((stairEndY - stairTopY) * az) / stairRunLen;
+    const archR = Math.max(2.2, 3.6 - a * 0.22);
+    const springY = deckAtA - 2.4 - archR;
+    if (springY > stairLowY + 1.5) {
+      const hole = new THREE.Path();
+      hole.moveTo(az - archR, stairLowY - 1);
+      hole.lineTo(az - archR, springY);
+      hole.absarc(az, springY, archR, Math.PI, 0, true);
+      hole.lineTo(az + archR, stairLowY - 1);
+      hole.closePath();
+      rsShape.holes.push(hole);
+    }
+  }
+  const rsGeom = new THREE.ExtrudeGeometry(rsShape, { depth: 12.2, bevelEnabled: false });
+  rsGeom.rotateY(-Math.PI / 2);
+  rsGeom.translate(6.1, 0, 0);
+  const rsMesh = new THREE.Mesh(rsGeom, mats.ashlarWall);
+  rsMesh.position.set(sw[0] - 22, 0, robZ + 9);
+  rsMesh.castShadow = true;
+  rsMesh.receiveShadow = true;
+  robStairGroup.add(rsMesh);
+
+  // Flanking parapet rails along the descending Southwestern Access Staircase
+  const rsSlope = Math.atan2(stairTopY - stairEndY, stairRunLen);
+  const rsDiag = Math.hypot(stairRunLen, stairTopY - stairEndY);
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, rsDiag), mats.dressedLimestone);
+    rail.position.set(
+      sw[0] - 22 + side * 5.65,
+      (stairTopY + stairEndY) / 2 + 0.7,
+      robZ + 9 + stairRunLen / 2,
+    );
+    rail.rotation.x = rsSlope;
+    rail.castShadow = true;
+    robStairGroup.add(rail);
+  }
+  group.add(robStairGroup);
+
+  // Warren's Gate & Barclay's Gate (completing all 4 Herodian Western Wall gates per Ritmeyer BAR)
+  const [, warrenZ] = latLonToXZ(SITE_GPS.warrensGate[0], SITE_GPS.warrensGate[1]);
+  const [, barclayZ] = latLonToXZ(SITE_GPS.barclaysGate[0], SITE_GPS.barclaysGate[1]);
+  for (const [gateName, wz] of [
+    ['WarrensGate', warrenZ],
+    ['BarclaysGate', barclayZ],
+  ] as const) {
     const wy = getTerrainY(sw[0] - 6, wz);
-    const wGate = createMonumentalPortal(9.0, 10.5, 4.0, mats, { withBronzeDoors: true });
+    const wGate = createMonumentalPortal(9.2, 10.8, 4.2, mats, {
+      withBronzeDoors: true,
+      withPediment: false,
+      name: gateName,
+    });
     wGate.position.set(sw[0] - 1.2, wy + 0.5, wz);
     wGate.rotation.y = Math.PI / 2;
     group.add(wGate);
   }
 
-  // 7. Wilson's Arch Multi-Pier Vaulted Causeway Bridge
+  // 7. Great Bridge of Wilson's Arch: True Multi-Arch Semicircular Viaduct + Elevated Aqueduct
   const [, wilZ] = latLonToXZ(SITE_GPS.wilsonsArch[0], SITE_GPS.wilsonsArch[1]);
   const wilsonGroup = new THREE.Group();
   wilsonGroup.name = 'WilsonsArchBridge';
-  const wilDeck = new THREE.Mesh(new THREE.BoxGeometry(96, 3.8, 14.5), mats.ashlarWall);
-  wilDeck.position.set(sw[0] - 48, platformTopY - 2.2, wilZ);
-  wilDeck.castShadow = true;
-  wilDeck.receiveShadow = true;
-  wilsonGroup.add(wilDeck);
+  const wilSpan = 96;
+  const wilW = 14.5;
+  const wilLowY = Math.min(
+    getTerrainY(sw[0] - 25, wilZ),
+    getTerrainY(sw[0] - 55, wilZ),
+    getTerrainY(sw[0] - 85, wilZ),
+  ) - 10;
+  const wilTopY = platformTopY - 0.4;
+
+  const wShape = new THREE.Shape();
+  wShape.moveTo(0, wilLowY);
+  wShape.lineTo(wilSpan, wilLowY);
+  wShape.lineTo(wilSpan, wilTopY);
+  wShape.lineTo(0, wilTopY);
+  wShape.closePath();
+
+  // 4 authentic semicircular viaduct arches (largest = Wilson's Arch adjacent to Western Wall)
+  const wilArches: Array<[number, number]> = [
+    [13.5, 7.2],
+    [35.5, 6.2],
+    [57.5, 6.2],
+    [79.5, 5.8],
+  ];
+  for (const [ax, ar] of wilArches) {
+    const springY = wilTopY - 3.6 - ar;
+    const hole = new THREE.Path();
+    hole.moveTo(ax - ar, wilLowY - 1);
+    hole.lineTo(ax - ar, springY);
+    hole.absarc(ax, springY, ar, Math.PI, 0, true);
+    hole.lineTo(ax + ar, wilLowY - 1);
+    hole.closePath();
+    wShape.holes.push(hole);
+  }
+  const wilGeom = new THREE.ExtrudeGeometry(wShape, { depth: wilW, bevelEnabled: false });
+  wilGeom.translate(0, 0, -wilW / 2);
+  // Flip X so ax=13.5 sits right next to the Western Wall (sw[0]) and spans westward to sw[0]-96
+  wilGeom.scale(-1, 1, 1);
+  wilGeom.computeVertexNormals();
+  const wilViaduct = new THREE.Mesh(wilGeom, mats.ashlarWall);
+  wilViaduct.position.set(sw[0], 0, wilZ);
+  wilViaduct.castShadow = true;
+  wilViaduct.receiveShadow = true;
+  wilsonGroup.add(wilViaduct);
+
+  // Paved roadway deck, flanking parapets, and elevated stone aqueduct channel along north edge
+  const wilRoad = new THREE.Mesh(new THREE.BoxGeometry(wilSpan, 0.5, wilW - 1.6), mats.esplanadePaving);
+  wilRoad.position.set(sw[0] - wilSpan / 2, wilTopY + 0.25, wilZ);
+  wilRoad.receiveShadow = true;
+  wilsonGroup.add(wilRoad);
   for (const side of [-6.8, 6.8]) {
-    const par = new THREE.Mesh(new THREE.BoxGeometry(96, 1.6, 1.0), mats.dressedLimestone);
-    par.position.set(sw[0] - 48, platformTopY + 0.5, wilZ + side);
+    const par = new THREE.Mesh(new THREE.BoxGeometry(wilSpan, 1.6, 1.0), mats.dressedLimestone);
+    par.position.set(sw[0] - wilSpan / 2, wilTopY + 0.85, wilZ + side);
+    par.castShadow = true;
     wilsonGroup.add(par);
   }
-  for (let p = 1; p <= 4; p++) {
-    const px = sw[0] - p * 20;
-    const py = getTerrainY(px, wilZ) - 3.5;
-    const ph = Math.max(5, platformTopY - 3.5 - py);
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(5.5, ph, 13.8), mats.ashlarWall);
-    pier.position.set(px, py + ph / 2, wilZ);
-    pier.castShadow = true;
-    pier.receiveShadow = true;
-    wilsonGroup.add(pier);
-  }
+  // Low-level aqueduct water conduit carried across Wilson's Arch bridge
+  const aqChannel = new THREE.Mesh(new THREE.BoxGeometry(wilSpan, 0.35, 1.4), mats.waterPool);
+  aqChannel.position.set(sw[0] - wilSpan / 2, wilTopY + 0.72, wilZ - 5.4);
+  wilsonGroup.add(aqChannel);
   group.add(wilsonGroup);
 
-  // 8. Shushan Gate (Twin-Towered Eastern Gatehouse) + Vaulted Double-Arch Kidron Bridge +
-  //    Winding Stone-Curbed Terraced Road descending cleanly into Gethsemane / Mount of Olives
-  //    (Matches image_1904b6.jpg bottom right — ZERO floating bridge going to nowhere!)
+  // 8. Shushan Gate (Twin-Towered Eastern Gatehouse) + Vaulted Double-Arch Kidron Bridge + Terraced Road
   const eastAtZ0 = se[0] + ((ne[0] - se[0]) * (0 - se[1])) / (ne[1] - se[1]);
   const shushanGroup = new THREE.Group();
   shushanGroup.name = 'ShushanGate';
   shushanGroup.position.set(eastAtZ0 + 1.0, platformTopY, 0);
 
-  // Twin flanking crenelated ashlar gatehouse towers
   for (const tz of [-9.5, 9.5]) {
     const towerH = 21.0;
     const tower = new THREE.Mesh(new THREE.BoxGeometry(9.0, towerH + 38, 8.2), mats.ashlarWall);
@@ -601,7 +704,6 @@ export function buildTempleMountGroup(
     addMerlonRowZ(shushanGroup, 7.6, 1.0, -2.5, towerH + 0.9, mats, 2.4, 1.2, tz);
   }
 
-  // Central Shushan Gate portal with gilded arch lintel
   const shPortal = createMonumentalPortal(11.5, 13.5, 8.0, mats, {
     withBronzeDoors: true,
     withPediment: false,
@@ -611,7 +713,6 @@ export function buildTempleMountGroup(
   shushanGroup.add(shPortal);
   group.add(shushanGroup);
 
-  // Authentic Vaulted Stone Double-Arch Bridge landing directly onto a terraced Kidron Valley road!
   const bridgeGroup = new THREE.Group();
   bridgeGroup.name = 'MountOfOlivesCauseway';
   const bridgeLen = 46;
@@ -622,7 +723,6 @@ export function buildTempleMountGroup(
   const bridgeStartY = platformTopY - 1.2;
   const bridgeLowY = Math.min(getTerrainY(bridgeStartX + 15, 0), bridgeEndY) - 18;
 
-  // Extruded masonry bridge profile with 2 real semicircular stone arch cutouts
   const bShape = new THREE.Shape();
   bShape.moveTo(0, bridgeLowY);
   bShape.lineTo(bridgeLen, bridgeLowY);
@@ -630,7 +730,6 @@ export function buildTempleMountGroup(
   bShape.lineTo(0, bridgeStartY);
   bShape.closePath();
 
-  // Punch 2 authentic semicircular stone arch vaults through the masonry viaduct
   for (const ax of [12.5, 31.5]) {
     const archTop = bridgeStartY + ((bridgeEndY - bridgeStartY) * ax) / bridgeLen - 3.8;
     const archR = 6.2;
@@ -655,7 +754,6 @@ export function buildTempleMountGroup(
   bridgeMesh.receiveShadow = true;
   bridgeGroup.add(bridgeMesh);
 
-  // Stone parapet walls along both edges of the arched bridge
   const bridgeSlopeAngle = Math.atan2(bridgeEndY - bridgeStartY, bridgeLen);
   const bridgeDiagLen = Math.hypot(bridgeLen, bridgeEndY - bridgeStartY);
   for (const side of [-1, 1]) {
@@ -673,7 +771,6 @@ export function buildTempleMountGroup(
     bridgeGroup.add(par);
   }
 
-  // Winding Stone-Curbed Terraced Road descending from Bridge Landing into Kidron Valley & Gethsemane!
   const [gethX, gethZ] = latLonToXZ(SITE_GPS.gethsemane[0], SITE_GPS.gethsemane[1]);
   const roadWaypoints: Array<[number, number]> = [
     [bridgeEndX - 2, 0],
@@ -707,7 +804,6 @@ export function buildTempleMountGroup(
       slab.receiveShadow = true;
       bridgeGroup.add(slab);
 
-      // Low stone roadside terrace walls
       for (const side of [-1, 1]) {
         const wall = new THREE.Mesh(
           new THREE.BoxGeometry(0.85, 1.0, sLen + 1.2),
@@ -725,7 +821,7 @@ export function buildTempleMountGroup(
   }
   group.add(bridgeGroup);
 
-  // 9. Antonia Fortress on Sculpted Craggy Limestone Rock Cliff (image_1904b6.jpg top left)
+  // 9. Antonia Fortress on Sculpted Craggy Limestone Rock Cliff (Holyland Model + Josephus War 5.238-246)
   const antoniaGroup = new THREE.Group();
   antoniaGroup.name = 'AntoniaFortress';
   const antX = nw[0] + 55;
@@ -736,7 +832,6 @@ export function buildTempleMountGroup(
   const scarpTopY = platformTopY + ANTONIA.rockscarpHeight;
   const scarpH = scarpTopY - scarpBottomY;
 
-  // Core rock plateau
   const scarpCore = new THREE.Mesh(
     new THREE.BoxGeometry(ANTONIA.footprintW + 10, scarpH, ANTONIA.footprintD + 10),
     mats.quarryStone,
@@ -746,7 +841,6 @@ export function buildTempleMountGroup(
   scarpCore.receiveShadow = true;
   antoniaGroup.add(scarpCore);
 
-  // Sculpted craggy rock cliff outcrops wrapping the Antonia rockscarp (organic rock cliff silhouette)
   const cliffOffsets: Array<[number, number, number, number, number]> = [
     [-58, 22, 18, 0.9, 14],
     [-36, 26, 22, 0.78, 16],
@@ -771,26 +865,44 @@ export function buildTempleMountGroup(
     antoniaGroup.add(crag);
   }
 
-  // Vaulted stone causeway bridge connecting Antonia Fortress down to the NW Temple Mount colonnade
-  const antBridge = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 18), mats.ashlarWall);
-  antBridge.position.set(antX + 18, platformTopY + ANTONIA.rockscarpHeight - 3.0, antZ + ANTONIA.footprintD / 2 + 8);
-  antBridge.rotation.x = 0.24;
-  antBridge.castShadow = true;
-  antoniaGroup.add(antBridge);
+  // Twin Monumental Roman Garrison Stairways descending from Antonia onto North & West Porticoes (Josephus War 5.243)
+  const antStairSouth = createSteppedStaircase(10.5, ANTONIA.rockscarpHeight + 2.0, 16, 14, mats, mats.ashlarWall);
+  antStairSouth.position.set(antX + 20, platformTopY, antZ + ANTONIA.footprintD / 2 + 9);
+  antStairSouth.rotation.y = Math.PI;
+  antoniaGroup.add(antStairSouth);
+
+  const antStairWest = createSteppedStaircase(9.5, ANTONIA.rockscarpHeight + 2.0, 16, 14, mats, mats.ashlarWall);
+  antStairWest.position.set(antX - 24, platformTopY, antZ + ANTONIA.footprintD / 2 + 9);
+  antStairWest.rotation.y = Math.PI;
+  antoniaGroup.add(antStairWest);
 
   const antBaseY = scarpTopY;
   const keepH = 18.0;
-  const keep = new THREE.Mesh(
-    new THREE.BoxGeometry(ANTONIA.footprintW, keepH, ANTONIA.footprintD),
-    mats.ashlarWall,
-  );
-  keep.position.set(antX, antBaseY + keepH / 2, antZ);
-  keep.castShadow = true;
-  keep.receiveShadow = true;
-  antoniaGroup.add(keep);
-
+  // Articulated 4-wing hollow military fortress keep enclosing a central paved garrison courtyard
   const keepLocal = new THREE.Group();
   keepLocal.position.set(antX, antBaseY, antZ);
+  const antWings: Array<[number, number, number, number, number]> = [
+    [ANTONIA.footprintW, keepH, 10.5, 0, -ANTONIA.footprintD / 2 + 5.25],
+    [ANTONIA.footprintW, keepH, 10.5, 0, ANTONIA.footprintD / 2 - 5.25],
+    [12.0, keepH, ANTONIA.footprintD, -ANTONIA.footprintW / 2 + 6.0, 0],
+    [12.0, keepH, ANTONIA.footprintD, ANTONIA.footprintW / 2 - 6.0, 0],
+  ];
+  for (const [w, h, d, dx, dz] of antWings) {
+    const wMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.ashlarWall);
+    wMesh.position.set(dx, h / 2, dz);
+    wMesh.castShadow = true;
+    wMesh.receiveShadow = true;
+    keepLocal.add(wMesh);
+  }
+  // Paved inner garrison courtyard inside Antonia Fortress
+  const antCourt = new THREE.Mesh(
+    new THREE.BoxGeometry(ANTONIA.footprintW - 22, 0.5, ANTONIA.footprintD - 19),
+    mats.esplanadePaving,
+  );
+  antCourt.position.set(0, 0.25, 0);
+  antCourt.receiveShadow = true;
+  keepLocal.add(antCourt);
+
   addWindowRowX(keepLocal, ANTONIA.footprintW - 36, 12, 1.5, 3.0, 12.0, ANTONIA.footprintD / 2 + 0.35, mats);
   addWindowRowX(keepLocal, ANTONIA.footprintW - 36, 12, 1.5, 3.0, 12.0, -ANTONIA.footprintD / 2 - 0.35, mats);
   addMerlonRowX(keepLocal, ANTONIA.footprintW - 18, 1.4, keepH, ANTONIA.footprintD / 2 - 0.7, mats, 3.4, 1.5);
@@ -835,16 +947,21 @@ export function buildTempleMountGroup(
   }
   group.add(antoniaGroup);
 
-  // 10. Grounded Northern Water Reservoirs: Pool of Israel & Strouthion Pool
+  // 10. Grounded Northern Water Reservoirs: Fortified Pool of Israel (Birket Israel) & Strouthion Pool
   const [piX, piZ] = latLonToXZ(SITE_GPS.poolOfIsrael[0], SITE_GPS.poolOfIsrael[1]);
   const piPod = createRetainingPodium(piX, piZ, 112, 40, mats, {
     padClearance: 0.6,
     skirtDepth: 4.5,
+    withParapetCoping: true,
     name: 'PoolOfIsrael',
   });
-  const piWater = new THREE.Mesh(new THREE.BoxGeometry(104, 0.5, 32), mats.waterPool);
+  const piWater = new THREE.Mesh(new THREE.BoxGeometry(102, 0.5, 30), mats.waterPool);
   piWater.position.set(0, piPod.floorY + 0.15, 0);
-  piPod.podiumGroup.add(piWater);
+  // Protective northern dam wall doubling as moat barrier for NE Temple Mount (Ritmeyer BAR)
+  const piDam = new THREE.Mesh(new THREE.BoxGeometry(112, 4.2, 3.0), mats.ashlarWall);
+  piDam.position.set(0, piPod.floorY + 2.1, -18.5);
+  piDam.castShadow = true;
+  piPod.podiumGroup.add(piWater, piDam);
   group.add(piPod.podiumGroup);
 
   const [stX, stZ] = latLonToXZ(SITE_GPS.strouthionPool[0], SITE_GPS.strouthionPool[1]);

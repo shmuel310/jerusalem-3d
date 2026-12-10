@@ -39,17 +39,27 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
   const [supX, supZ] = latLonToXZ(31.7736, 35.2299);
   const [silX, silZ] = latLonToXZ(SITE_GPS.poolOfSiloam[0], SITE_GPS.poolOfSiloam[1]);
   const [golX, golZ] = latLonToXZ(SITE_GPS.golgotha[0], SITE_GPS.golgotha[1]);
+  const [thX, thZ] = latLonToXZ(SITE_GPS.herodianTheater[0], SITE_GPS.herodianTheater[1]);
+  const [helX, helZ] = latLonToXZ(SITE_GPS.adiabenePalaces[0], SITE_GPS.adiabenePalaces[1]);
+  const [agoX, agoZ] = latLonToXZ(SITE_GPS.upperMarketAgora[0], SITE_GPS.upperMarketAgora[1]);
+  const [hulX, hulZ] = latLonToXZ(SITE_GPS.tombOfHuldah[0], SITE_GPS.tombOfHuldah[1]);
+  const [davX, davZ] = latLonToXZ(SITE_GPS.davidsTomb[0], SITE_GPS.davidsTomb[1]);
+  const [synX, synZ] = latLonToXZ(SITE_GPS.synagogueOfFreedmen[0], SITE_GPS.synagogueOfFreedmen[1]);
+  const [fishX, fishZ] = latLonToXZ(SITE_GPS.fishGate[0], SITE_GPS.fishGate[1]);
 
   const houses: CityHouseSpec[] = [];
 
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 290; i++) {
     const x = -645 + rand() * 440;
     const z = 115 + rand() * 545;
     if (Math.hypot(x - herodX, z - herodZ) < 130) continue;
-    if (Math.hypot(x - hasX, z - hasZ) < 62) continue;
+    if (Math.hypot(x - hasX, z - hasZ) < 64) continue;
     if (Math.hypot(x - caiX, z - caiZ) < 52) continue;
     if (Math.hypot(x - conX, z - conZ) < 46) continue;
     if (Math.hypot(x - supX, z - supZ) < 36) continue;
+    if (Math.hypot(x - thX, z - thZ) < 44) continue;
+    if (Math.hypot(x - agoX, z - agoZ) < 46) continue;
+    if (Math.hypot(x - davX, z - davZ) < 26) continue;
     houses.push({
       x,
       z,
@@ -62,10 +72,13 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
     });
   }
 
-  for (let i = 0; i < 340; i++) {
+  for (let i = 0; i < 380; i++) {
     const x = -210 + rand() * 290;
     const z = 278 + rand() * 490;
     if (Math.hypot(x - silX, z - silZ) < 68) continue;
+    if (Math.hypot(x - helX, z - helZ) < 48) continue;
+    if (Math.hypot(x - hulX, z - hulZ) < 22) continue;
+    if (Math.hypot(x - synX, z - synZ) < 34) continue;
     if (Math.abs(x + 92) < 16 && z > 320 && z < 760) continue;
     houses.push({
       x,
@@ -79,10 +92,11 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
     });
   }
 
-  for (let i = 0; i < 145; i++) {
+  for (let i = 0; i < 155; i++) {
     const x = -405 + rand() * 225;
     const z = -195 + rand() * 255;
     if (Math.hypot(x - golX, z - golZ) < 118) continue;
+    if (Math.hypot(x - fishX, z - fishZ) < 30) continue;
     if (z < -0.95 * x - 410) continue;
     houses.push({
       x,
@@ -286,7 +300,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   cypressInst.instanceMatrix.needsUpdate = true;
   group.add(cypressInst);
 
-  // 1,100 Mediterranean Hillside Scrub Bushes & Wild Grass Tufts (eliminates bare CG slopes)
+  // 1,100 Mediterranean Hillside Scrub Bushes & Wild Grass Tufts
   const scrubCount = 1100;
   const scrubGeom = new THREE.DodecahedronGeometry(1, 0);
   const scrubInst = new THREE.InstancedMesh(scrubGeom, mats.scrubBush, scrubCount);
@@ -296,15 +310,12 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     let x = 0;
     let z = 0;
     if (region === 0) {
-      // Kidron Valley & Mount of Olives
       x = 185 + rand() * 680;
       z = -460 + rand() * 1020;
     } else if (region === 1) {
-      // Golgotha & Northern Quarry Hills
       x = -760 + rand() * 380;
       z = -520 + rand() * 420;
     } else {
-      // Southern Hinnom & Kidron slopes
       x = -520 + rand() * 880;
       z = 740 + rand() * 280;
     }
@@ -375,11 +386,11 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const pilgrimInst = new THREE.InstancedMesh(pilgrimGeom, mats.pilgrimRobe, pilgrimCount);
   pilgrimInst.castShadow = true;
   const robePalette: Array<[number, number, number]> = [
-    [0.92, 0.88, 0.78], // Natural undyed wool
-    [0.82, 0.68, 0.48], // Warm ochre tunic
-    [0.58, 0.34, 0.26], // Judean terracotta-crimson
-    [0.32, 0.42, 0.54], // Indigo-blue cloak
-    [0.74, 0.66, 0.54], // Sand linen
+    [0.92, 0.88, 0.78],
+    [0.82, 0.68, 0.48],
+    [0.58, 0.34, 0.26],
+    [0.32, 0.42, 0.54],
+    [0.74, 0.66, 0.54],
   ];
 
   for (let i = 0; i < pilgrimCount; i++) {
@@ -388,7 +399,6 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     let py = TEMPLE_MOUNT.esplanadeY + 0.95;
 
     if (i < 240) {
-      // Court of the Gentiles esplanade (avoiding Sanctuary inner footprint)
       px = -75 + rand() * 235;
       pz = -180 + rand() * 380;
       if (px > -50 && px < 140 && pz > -65 && pz < 65) {
@@ -396,12 +406,10 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
       }
       py = TEMPLE_MOUNT.esplanadeY + 0.95;
     } else if (i < 310) {
-      // Southern Steps Plaza & Mikva'ot area
       px = -35 + rand() * 140;
       pz = swZ + 22 + rand() * 42;
       py = getTerrainY(px, pz) + 1.25;
     } else {
-      // Herodian Western Street & Market
       px = swX - 15 + rand() * 10;
       pz = -60 + rand() * 210;
       py = getTerrainY(px, pz) + 1.35;

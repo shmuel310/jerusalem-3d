@@ -32,8 +32,8 @@ export function xzToLatLon(x: number, z: number): [number, number] {
 
 /**
  * Verified WGS-84 archaeological coordinates [lat, lon] of key 1st-century Jerusalem sites
- * (cross-referenced with Israel Antiquities Authority surveys, Ritmeyer 2015, Notley 2015,
- * and OpenBible.info Bible-Geocoding-Data).
+ * (cross-referenced with Israel Antiquities Authority surveys, Israel Museum Holyland Model,
+ * Ritmeyer 2015, Notley 2015, and OpenBible.info Bible-Geocoding-Data).
  */
 export const SITE_GPS = {
   foundationStone: [31.778055, 35.235417] as const,
@@ -42,22 +42,46 @@ export const SITE_GPS = {
   hippicusTower: [31.77675, 35.22875] as const,
   mariammeTower: [31.77668, 35.22925] as const,
   gennathGate: [31.77715, 35.23015] as const, // Garden Gate in First Wall
+  gateOfEssenes: [31.77090, 35.22980] as const, // SW First Wall gate
+  fishGate: [31.77985, 35.23235] as const, // Northern Second Wall gate near fish market
   hasmoneanPalace: [31.77685, 35.23235] as const, // Eastern Upper City overlooking Temple Mount
   houseOfCaiaphas: [31.77475, 35.23145] as const, // Upper City Priestly Quarter (Wohl / Mount Zion)
   councilChamber: [31.77715, 35.23395] as const, // Adjacent to Wilson's Arch / Xystos
   golgotha: [31.77848, 35.22976] as const, // Church of the Holy Sepulchre quarry (OUTSIDE 2nd Wall)
   poolOfSiloam: [31.77064, 35.23508] as const, // 2004 excavation stepped basin (INSIDE 1st Wall)
   poolOfBethesda: [31.78137, 35.23572] as const, // St. Anne's twin pools north of Temple Mount
-  poolOfIsrael: [31.78052, 35.23645] as const, // NE corner reservoir
+  poolOfIsrael: [31.78052, 35.23645] as const, // NE corner reservoir (Birket Israel)
   strouthionPool: [31.78042, 35.23362] as const, // NW of Antonia Fortress
   antoniaFortress: [31.78028, 35.23425] as const, // NW rockscarp of Temple Mount
   gethsemane: [31.77935, 35.23970] as const, // Foot of Mount of Olives east of Kidron
   mountOfOlivesSummit: [31.77850, 35.24500] as const,
-  wilsonsArch: [31.77728, 35.23442] as const,
-  robinsonsArch: [31.77610, 35.23452] as const,
-  doubleGate: [31.77595, 35.23575] as const,
-  tripleGate: [31.77598, 35.23665] as const,
+  warrensGate: [31.77845, 35.23442] as const, // Northern Western Wall gate (Ritmeyer)
+  wilsonsArch: [31.77728, 35.23442] as const, // Great Bridge of Wilson's Arch
+  barclaysGate: [31.77670, 35.23448] as const, // Western Wall gate south of Wilson's Arch
+  robinsonsArch: [31.77610, 35.23452] as const, // Southwestern Access Staircase
+  doubleGate: [31.77595, 35.23575] as const, // Western Huldah / Double Gate
+  tripleGate: [31.77598, 35.23665] as const, // Eastern Huldah / Triple Gate
   shushanGate: [31.77812, 35.23730] as const, // Aligned within 0.6 m of Sanctuary E-W axis
+  // Holyland Model Notable Structures
+  herodianTheater: [31.77515, 35.23235] as const, // Upper City SE slope
+  adiabenePalaces: [31.77455, 35.23615] as const, // Parthian palaces of Queen Helena on Ophel/City of David
+  upperMarketAgora: [31.77605, 35.23055] as const, // Upper City Agora east of Herod's Palace
+  tombOfHuldah: [31.77525, 35.23655] as const, // Ophel south of Temple Mount
+  davidsTomb: [31.77315, 35.23045] as const, // SW Upper City / Mount Zion
+  monumentAlexanderJannaeus: [31.78195, 35.23485] as const, // NE Bezetha near Bethesda / Sheepmarket
+  tombOfJohnHyrcanus: [31.77795, 35.22825] as const, // NW of Herod's Towers / Citadel
+  synagogueOfFreedmen: [31.77345, 35.23575] as const, // Southern Ophel / City of David (Theodotus)
+  kidronTombs: [31.77680, 35.23890] as const, // Absalom's Pillar, Benei Hezir & Zechariah
+  psephinusTower: [31.78135, 35.22665] as const, // NW angle of Agrippa I's Third Wall (AD 66 Holyland Model)
+};
+
+/** Major Holyland Model District Centroids [lat, lon] */
+export const DISTRICT_GPS = {
+  upperCity: [31.7744, 35.2304] as const,
+  lowerCity: [31.7734, 35.2335] as const,
+  cityOfDavid: [31.7720, 35.2356] as const,
+  ophel: [31.7752, 35.2358] as const,
+  bezetha: [31.7817, 35.2328] as const,
 };
 
 /**
@@ -89,7 +113,20 @@ export const SECOND_WALL_GPS: Array<[number, number]> = [
   [31.77715, 35.23015], // Gennath Gate (Garden Gate)
   [31.77815, 35.23085], // Passes ~100 m east of Golgotha
   [31.77935, 35.23195], // Northern market quarter
+  [31.77985, 35.23235], // Fish Gate
   [31.78015, 35.23365], // Joins Antonia Fortress NW corner
+];
+
+// Optional Holyland Model AD 66 Overlay: Agrippa I's Third Wall (begun AD 41-44, completed AD 66)
+// Encloses Bezetha (New City), Golgotha, Pool of Bethesda & Monument of Alexander Jannaeus.
+export const THIRD_WALL_AD66_GPS: Array<[number, number]> = [
+  [31.77675, 35.22875], // Hippicus Tower
+  [31.77890, 35.22750], // West flank past Tomb of John Hyrcanus
+  [31.78135, 35.22665], // Tower of Psephinus (70 cubits, NW corner)
+  [31.78340, 35.22980], // Northern Bezetha rampart
+  [31.78370, 35.23410], // Northern gatehouse above Bezetha
+  [31.78305, 35.23695], // NE Bezetha angle
+  [31.78055, 35.23715], // Joins NE corner of Temple Mount / Pool of Israel
 ];
 
 // Modern Ottoman Old City Wall (1538 AD) in real WGS-84 coordinates

@@ -1,13 +1,17 @@
 import { create } from 'zustand';
 
 export type Language = 'en' | 'zh-Hant';
-export type EraFilter = 'all' | 'early' | 'ministry' | 'passion' | 'lastday';
+export type EraFilter = 'all' | 'holyland' | 'early' | 'ministry' | 'passion' | 'lastday';
 export type CameraPresetId =
   | 'overview'
   | 'temple-aerial'
   | 'southern-steps'
+  | 'western-wall-arches'
   | 'mount-of-olives'
   | 'herods-palace'
+  | 'upper-city'
+  | 'city-of-david'
+  | 'antonia-bethesda'
   | 'golgotha';
 
 export interface CameraTarget {
@@ -19,8 +23,12 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraTarget> = {
   overview: { position: [720, 460, 740], target: [-120, 15, 60] },
   'temple-aerial': { position: [340, 210, 240], target: [0, 25, 0] },
   'southern-steps': { position: [-20, 18, 345], target: [0, 22, 165] },
+  'western-wall-arches': { position: [-260, 95, 290], target: [-90, 8, 150] },
   'mount-of-olives': { position: [620, 110, 40], target: [0, 25, 0] },
   'herods-palace': { position: [-690, 165, 290], target: [-465, 32, 110] },
+  'upper-city': { position: [-620, 210, 520], target: [-360, 22, 260] },
+  'city-of-david': { position: [360, 160, 780], target: [20, -45, 520] },
+  'antonia-bethesda': { position: [210, 185, -490], target: [-20, 15, -300] },
   golgotha: { position: [-540, 120, -340], target: [-395, 22, -165] },
 };
 
@@ -34,7 +42,9 @@ interface AppState {
   showRoofs: boolean;
   showSquare500: boolean;
   showModernOverlay: boolean;
+  showHolyland66: boolean;
   showLabels: boolean;
+  showDistricts: boolean;
   hour: number; // 0..24 local Jerusalem solar hour
   selectedLandmarkId: string | null;
   cameraRequest: CameraTarget | null;
@@ -48,7 +58,9 @@ interface AppState {
   toggleRoofs: () => void;
   toggleSquare500: () => void;
   toggleModernOverlay: () => void;
+  toggleHolyland66: () => void;
   toggleLabels: () => void;
+  toggleDistricts: () => void;
   setHour: (hour: number) => void;
   selectLandmark: (id: string | null, camera?: CameraTarget) => void;
   flyToPreset: (preset: CameraPresetId) => void;
@@ -65,7 +77,9 @@ export const useAppStore = create<AppState>((set) => ({
   showRoofs: true,
   showSquare500: false,
   showModernOverlay: false,
+  showHolyland66: false,
   showLabels: true,
+  showDistricts: true,
   hour: 15.5,
   selectedLandmarkId: 'herods-temple',
   cameraRequest: null,
@@ -85,7 +99,9 @@ export const useAppStore = create<AppState>((set) => ({
   toggleRoofs: () => set((s) => ({ showRoofs: !s.showRoofs })),
   toggleSquare500: () => set((s) => ({ showSquare500: !s.showSquare500 })),
   toggleModernOverlay: () => set((s) => ({ showModernOverlay: !s.showModernOverlay })),
+  toggleHolyland66: () => set((s) => ({ showHolyland66: !s.showHolyland66 })),
   toggleLabels: () => set((s) => ({ showLabels: !s.showLabels })),
+  toggleDistricts: () => set((s) => ({ showDistricts: !s.showDistricts })),
   setHour: (hour) => set({ hour }),
   selectLandmark: (selectedLandmarkId, camera) =>
     set((s) => ({

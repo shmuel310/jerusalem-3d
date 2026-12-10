@@ -14,13 +14,22 @@ import { createMuseumMaterials } from '../core/materials';
 import { getTerrainSlope, getTerrainY } from '../core/terrain';
 import { buildTempleMountGroup } from '../builders/templeMount';
 import { buildSanctuaryGroup } from '../builders/sanctuary';
-import { buildCityWallsGroup } from '../builders/cityWalls';
+import { buildCityWallsGroup, buildHolylandAD66Overlay } from '../builders/cityWalls';
 import { buildHeroLandmarksGroup } from '../builders/heroLandmarks';
 import { buildCityFabricGroup } from '../builders/cityFabric';
 import { CinematicAtmosphere } from './CinematicAtmosphere';
-import { LANDMARKS } from '../data/landmarks';
+import { DISTRICTS, LANDMARKS, LandmarkCategory } from '../data/landmarks';
 import { PASSION_STAGES, VIA_DOLOROSA_TRADITIONAL } from '../data/routes';
 import { useAppStore } from '../store/useAppStore';
+
+const CATEGORY_DOT_COLORS: Record<LandmarkCategory, string> = {
+  temple: 'bg-gold-400',
+  palace: 'bg-amber-400',
+  gate: 'bg-sky-400',
+  water: 'bg-cyan-400',
+  civic: 'bg-emerald-400',
+  monument: 'bg-rose-400',
+};
 
 function BedrockTerrainAndPlinth({
   terrainMat,
@@ -76,6 +85,7 @@ function BedrockTerrainAndPlinth({
 function ArchitecturalModel() {
   const showRoofs = useAppStore((s) => s.showRoofs);
   const showCutaway = useAppStore((s) => s.showCutaway);
+  const showHolyland66 = useAppStore((s) => s.showHolyland66);
   const { gl } = useThree();
 
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
@@ -102,6 +112,7 @@ function ArchitecturalModel() {
     [materials, showRoofs],
   );
   const cityWalls = useMemo(() => buildCityWallsGroup(materials), [materials]);
+  const holyland66Overlay = useMemo(() => buildHolylandAD66Overlay(materials), [materials]);
   const heroLandmarks = useMemo(() => buildHeroLandmarksGroup(materials), [materials]);
   const cityFabric = useMemo(() => buildCityFabricGroup(materials), [materials]);
 
@@ -114,6 +125,7 @@ function ArchitecturalModel() {
       <primitive object={templeMount} />
       <primitive object={sanctuary} />
       <primitive object={cityWalls} />
+      {showHolyland66 && <primitive object={holyland66Overlay} />}
       <primitive object={heroLandmarks} />
       <primitive object={cityFabric} />
     </group>
@@ -227,16 +239,56 @@ function PassionRouteRibbon() {
   );
 }
 
+function DistrictLabels() {
+  const lang = useAppStore((s) => s.lang);
+  const showLabels = useAppStore((s) => s.showLabels);
+  const showDistricts = useAppStore((s) => s.showDistricts);
+  const selectLandmark = useAppStore((s) => s.selectLandmark);
+
+  if (!showLabels || !showDistricts) return null;
+
+  return (
+    <group>
+      {DISTRICTS.map((dist) => {
+        const [x, z] = dist.position;
+        const y = getTerrainY(x, z) + dist.yOffset;
+        return (
+          <Html key={dist.id} position={[x, y, z]} center distanceFactor={920} zIndexRange={[4, 0]}>
+            <button
+              type="button"
+              onClick={() =>
+                selectLandmark(null, {
+                  position: [x + 260, y + 150, z + 260],
+                  target: [x, y - 40, z],
+                })
+              }
+              title={dist.subtitle[lang]}
+              className="pointer-events-auto whitespace-nowrap rounded-md border border-gold-400/30 bg-limestone-900/55 px-2.5 py-0.5 font-serif text-[11px] font-semibold tracking-[0.14em] text-gold-400/95 shadow backdrop-blur-sm transition hover:border-gold-400/80 hover:bg-limestone-900/80"
+            >
+              {dist.name[lang]}
+            </button>
+          </Html>
+        );
+      })}
+    </group>
+  );
+}
+
 function LandmarkPins() {
   const era = useAppStore((s) => s.era);
   const lang = useAppStore((s) => s.lang);
   const showLabels = useAppStore((s) => s.showLabels);
+  const showHolyland66 = useAppStore((s) => s.showHolyland66);
   const selectedId = useAppStore((s) => s.selectedLandmarkId);
   const selectLandmark = useAppStore((s) => s.selectLandmark);
 
   const visibleLandmarks = useMemo(
-    () => (era === 'all' ? LANDMARKS : LANDMARKS.filter((l) => l.eras.includes(era))),
-    [era],
+    () =>
+      LANDMARKS.filter((l) => {
+        if (l.requiresHolyland66 && !showHolyland66) return false;
+        return era === 'all' || l.eras.includes(era);
+      }),
+    [era, showHolyland66],
   );
 
   if (!showLabels) return null;
@@ -247,6 +299,7 @@ function LandmarkPins() {
         const [x, z] = lm.position;
         const y = getTerrainY(x, z) + (lm.yOffset ?? 24);
         const isSelected = selectedId === lm.id;
+        const dotColor = CATEGORY_DOT_COLORS[lm.category];
         return (
           <Html key={lm.id} position={[x, y, z]} center distanceFactor={680} zIndexRange={[10, 0]}>
             <button
@@ -257,13 +310,14 @@ function LandmarkPins() {
                   target: [x, y - 10, z],
                 })
               }
-              className={`whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium shadow-lg backdrop-blur-md transition ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium shadow-lg backdrop-blur-md transition ${
                 isSelected
                   ? 'scale-105 border-gold-400 bg-limestone-900/95 text-gold-400'
                   : 'border-limestone-300/40 bg-limestone-900/75 text-limestone-50 hover:border-gold-400/80'
               }`}
             >
-              {lm.name[lang]}
+              <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
+              <span>{lm.name[lang]}</span>
             </button>
           </Html>
         );
@@ -415,6 +469,7 @@ export const JerusalemScene: React.FC = () => {
       <ArchitecturalModel />
       <ScholarlyOverlays />
       <PassionRouteRibbon />
+      <DistrictLabels />
       <LandmarkPins />
       <CinematicAtmosphere />
       <CameraController />

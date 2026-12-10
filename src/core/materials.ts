@@ -8,6 +8,7 @@ export interface MuseumMaterialSet {
   corinthianBronze: THREE.MeshStandardMaterial;
   metalRoof: THREE.MeshStandardMaterial;
   plasterHouse: THREE.MeshStandardMaterial;
+  parthianBrick: THREE.MeshStandardMaterial;
   esplanadePaving: THREE.MeshStandardMaterial;
   bedrockTerrain: THREE.MeshStandardMaterial;
   waterPool: THREE.MeshPhysicalMaterial;
@@ -22,6 +23,7 @@ export interface MuseumMaterialSet {
   cedarWood: THREE.MeshStandardMaterial;
   terraceStone: THREE.MeshStandardMaterial;
   veilRoyal: THREE.MeshStandardMaterial;
+  tapestryVeil: THREE.MeshStandardMaterial;
   emberGlow: THREE.MeshStandardMaterial;
   linenAwning: THREE.MeshStandardMaterial;
   pilgrimRobe: THREE.MeshStandardMaterial;
@@ -205,6 +207,17 @@ export function createMuseumMaterials(
       metalness: 0.01,
       envMapIntensity: 0.85,
     }),
+    // Warm ochre fired/mud-brick plaster for Queen Helena of Adiabene's Parthian-style palaces
+    parthianBrick: new THREE.MeshStandardMaterial({
+      color: '#cfa374',
+      map: plaster.map,
+      normalMap: dressed.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: plaster.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.01,
+      envMapIntensity: 0.82,
+    }),
     esplanadePaving: new THREE.MeshStandardMaterial({
       color: '#efe7d8',
       map: paving.map,
@@ -306,6 +319,15 @@ export function createMuseumMaterials(
     veilRoyal: new THREE.MeshStandardMaterial({
       color: '#4c265e',
       roughness: 0.82,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    }),
+    // Outer Babylonian woven tapestry hanging at the Sanctuary Porch entrance (Josephus War 5.212)
+    tapestryVeil: new THREE.MeshStandardMaterial({
+      color: '#632442',
+      emissive: '#220b18',
+      emissiveIntensity: 0.12,
+      roughness: 0.84,
       metalness: 0.08,
       side: THREE.DoubleSide,
     }),

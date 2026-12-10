@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Castle,
   Check,
   Compass,
   Eye,
@@ -7,6 +8,7 @@ import {
   Languages,
   Layers,
   Map,
+  MapPin,
   Scissors,
   Share2,
   Sun,
@@ -15,6 +17,7 @@ import { CameraPresetId, EraFilter, useAppStore } from '../store/useAppStore';
 
 const ERAS: Array<{ id: EraFilter; en: string; zh: string }> = [
   { id: 'all', en: 'All Sites', zh: '全部地點' },
+  { id: 'holyland', en: 'Holyland Model', zh: '聖地模型' },
   { id: 'early', en: 'Early Life', zh: '童年少年' },
   { id: 'ministry', en: 'Ministry & Feasts', zh: '公開傳道' },
   { id: 'passion', en: 'Passion Week', zh: '受難週' },
@@ -25,8 +28,12 @@ const PRESETS: Array<{ id: CameraPresetId; en: string; zh: string }> = [
   { id: 'overview', en: 'City Overview', zh: '全城俯瞰' },
   { id: 'temple-aerial', en: 'Temple Mount', zh: '聖殿山' },
   { id: 'southern-steps', en: 'Southern Steps', zh: '南側台階' },
+  { id: 'western-wall-arches', en: 'Western Wall Arches', zh: '西牆拱門與大橋' },
   { id: 'mount-of-olives', en: 'Mount of Olives', zh: '橄欖山遠眺' },
-  { id: 'herods-palace', en: "Herod's Palace", zh: '希律王宮' },
+  { id: 'herods-palace', en: "Herod's Palace & Towers", zh: '希律王宮與三塔' },
+  { id: 'upper-city', en: 'Upper City & Agora', zh: '上城與劇場廣場' },
+  { id: 'city-of-david', en: 'City of David & Ophel', zh: '大衛城與俄斐勒' },
+  { id: 'antonia-bethesda', en: 'Antonia & Bethesda', zh: '安東尼亞堡與畢士大' },
   { id: 'golgotha', en: 'Golgotha', zh: '各各他' },
 ];
 
@@ -45,8 +52,12 @@ export const TopBar: React.FC = () => {
     toggleSquare500,
     showModernOverlay,
     toggleModernOverlay,
+    showHolyland66,
+    toggleHolyland66,
     showLabels,
     toggleLabels,
+    showDistricts,
+    toggleDistricts,
     hour,
     setHour,
     flyToPreset,
@@ -62,6 +73,8 @@ export const TopBar: React.FC = () => {
     url.searchParams.set('stage', String(activeStage + 1));
     if (showCutaway) url.searchParams.set('cutaway', '1');
     else url.searchParams.delete('cutaway');
+    if (showHolyland66) url.searchParams.set('holyland66', '1');
+    else url.searchParams.delete('holyland66');
     navigator.clipboard?.writeText(url.toString());
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
@@ -73,7 +86,13 @@ export const TopBar: React.FC = () => {
       <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border border-limestone-300/20 bg-limestone-900/85 px-3 py-2 shadow-xl backdrop-blur-md">
         <div className="mr-2 border-r border-limestone-300/20 pr-3">
           <h1 className="font-serif text-sm font-bold tracking-wide text-gold-400">
-            {isZh ? '耶路撒冷 · 主後 30–33 年' : 'Jerusalem · AD 30–33'}
+            {showHolyland66
+              ? isZh
+                ? '耶路撒冷 · 主後 66 年聖地模型'
+                : 'Jerusalem · AD 66 Holyland Model'
+              : isZh
+                ? '耶路撒冷 · 主後 30–33 年'
+                : 'Jerusalem · AD 30–33'}
           </h1>
           <p className="text-[11px] text-limestone-200/80">
             {isZh ? '第二聖殿時期三維建築模型' : 'Second Temple Architectural Model'}
@@ -154,6 +173,22 @@ export const TopBar: React.FC = () => {
 
         <button
           type="button"
+          onClick={toggleHolyland66}
+          title={
+            isZh
+              ? '主後 66 年聖地模型第三道城牆與普塞菲努斯塔 (H)'
+              : 'AD 66 Holyland Model Third Wall & Tower of Psephinus (H)'
+          }
+          className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
+            showHolyland66 ? 'bg-amber-400 text-limestone-900' : 'text-limestone-100 hover:bg-limestone-700/50'
+          }`}
+        >
+          <Castle className="h-3.5 w-3.5" />
+          <span>{isZh ? '66年三牆' : 'AD 66'}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={toggleModernOverlay}
           title={isZh ? '現代舊城牆輪廓 (M)' : 'Modern Old City Overlay (M)'}
           className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
@@ -162,6 +197,18 @@ export const TopBar: React.FC = () => {
         >
           <Map className="h-3.5 w-3.5" />
           <span>{isZh ? '今昔' : 'Modern'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleDistricts}
+          title={isZh ? '顯示/隱藏五大城區標籤 (D)' : 'Toggle District Labels (D)'}
+          className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
+            showDistricts ? 'text-gold-400 hover:bg-limestone-700/50' : 'bg-limestone-700/70 text-limestone-300'
+          }`}
+        >
+          <MapPin className="h-3.5 w-3.5" />
+          <span>{isZh ? '城區' : 'Districts'}</span>
         </button>
 
         <button

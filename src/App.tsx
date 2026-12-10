@@ -46,12 +46,14 @@ export const App: React.FC = () => {
     toggleRoofs,
     toggleSquare500,
     toggleModernOverlay,
+    toggleHolyland66,
     toggleLabels,
+    toggleDistricts,
     setLang,
     setActiveStage,
   } = useAppStore();
 
-  // Keyboard shortcuts (X, R, Q, M, L) + URL query deep-linking (?lang=zh-Hant&stage=5)
+  // Keyboard shortcuts (X, R, Q, H, M, D, L) + URL query deep-linking (?lang=zh-Hant&stage=5&holyland66=1)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const langParam = params.get('lang');
@@ -63,6 +65,9 @@ export const App: React.FC = () => {
       const idx = Math.max(0, Math.min(6, parseInt(stageParam, 10) - 1));
       if (!Number.isNaN(idx)) setActiveStage(idx);
     }
+    if (params.get('holyland66') === '1') {
+      toggleHolyland66();
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -70,7 +75,9 @@ export const App: React.FC = () => {
       if (k === 'x') toggleCutaway();
       if (k === 'r') toggleRoofs();
       if (k === 'q') toggleSquare500();
+      if (k === 'h') toggleHolyland66();
       if (k === 'm') toggleModernOverlay();
+      if (k === 'd') toggleDistricts();
       if (k === 'l') toggleLabels();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -80,7 +87,9 @@ export const App: React.FC = () => {
     toggleRoofs,
     toggleSquare500,
     toggleModernOverlay,
+    toggleHolyland66,
     toggleLabels,
+    toggleDistricts,
     setLang,
     setActiveStage,
   ]);

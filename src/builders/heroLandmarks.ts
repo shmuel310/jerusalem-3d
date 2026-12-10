@@ -16,8 +16,8 @@ import {
 
 /**
  * GPS-anchored museum-grade procedural builder for Jerusalem's major 1st-century hero landmarks
- * outside the Temple Mount. Every structure rests on a terrain-sampled ashlar retaining podium
- * so zero buildings sink into hillsides or float on slopes.
+ * outside the Temple Mount, upgraded to match the Israel Museum Holyland Model of Jerusalem.
+ * Every structure rests on a terrain-sampled ashlar retaining podium so zero buildings sink or float.
  */
 export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   const group = new THREE.Group();
@@ -25,9 +25,10 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
 
   const palaceColGeom = createCorinthianColumnGeometry(0.58, 0.5, 11.5, 12);
   const civicColGeom = createCorinthianColumnGeometry(0.5, 0.44, 8.2, 12);
+  const towerColGeom = createCorinthianColumnGeometry(0.45, 0.38, 6.2, 10);
   const dummy = new THREE.Object3D();
 
-  // 1. Herod's Royal Palace (Praetorium) & Three Great Towers (Phasael, Hippicus, Mariamme)
+  // 1. Herod's Royal Palace (Praetorium) & Three Great Towers (Phasael, Hippicus, Mariamne)
   const palaceGroup = new THREE.Group();
   palaceGroup.name = 'HerodsRoyalPalace';
   const [px, pz] = latLonToXZ(SITE_GPS.herodsPalace[0], SITE_GPS.herodsPalace[1]);
@@ -42,7 +43,7 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   const palaceLocal = new THREE.Group();
   palaceLocal.position.set(px, pY, pz);
 
-  // Fortified perimeter enclosure wall (30 cubits high per Josephus War 5.177) with merlons & corner turrets
+  // Fortified perimeter enclosure wall (30 cubits high per Josephus War 5.177) with merlons
   const encH = 11.5;
   const encW = 114;
   const encD = 174;
@@ -73,7 +74,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     hallBody.receiveShadow = true;
     hallGroup.add(hallBody);
 
-    // Classical cornice & standing-seam metal roof
     const cornice = new THREE.Mesh(new THREE.BoxGeometry(90.5, 1.4, 36.5), mats.marbleWhite);
     cornice.position.y = 17.8;
     cornice.castShadow = true;
@@ -83,11 +83,9 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     roof.position.y = 19.0;
     hallGroup.add(roof);
 
-    // Recessed clerestory windows on both flanks
     addWindowRowX(hallGroup, 74, 11, 1.8, 3.4, 12.5, 17.2, mats);
     addWindowRowX(hallGroup, 74, 11, 1.8, 3.4, 12.5, -17.2, mats);
 
-    // Front peristyle Corinthian colonnade facing central garden
     const faceZ = dz < 0 ? 20.5 : -20.5;
     const colInst = new THREE.InstancedMesh(palaceColGeom, mats.marbleWhite, 12);
     colInst.castShadow = true;
@@ -107,7 +105,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     porticoRoof.castShadow = true;
     hallGroup.add(porticoRoof);
 
-    // Monumental portal facing garden
     const portal = createMonumentalPortal(10, 11, 3.5, mats, {
       withBronzeDoors: true,
       withPediment: true,
@@ -118,7 +115,7 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     palaceLocal.add(hallGroup);
   }
 
-  // Lush Sunken Courtyard Garden: Reflecting Canals, Stone Bridges, Perimeter Groves & Cypresses
+  // Lush Sunken Courtyard Garden: Reflecting Canals, Bridges, Twin Dovecote Pavilions & Cypresses
   const gardenBed = new THREE.Mesh(new THREE.BoxGeometry(82, 0.4, 58), mats.foliageOlive);
   gardenBed.position.set(0, 0.2, 0);
   gardenBed.receiveShadow = true;
@@ -132,7 +129,17 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   bridge.position.set(0, 1.1, 0);
   palaceLocal.add(canalRim, canalWater, bridge);
 
-  // Ornamental cypress spires flanking the royal canal
+  // Twin Royal Garden Dovecote Towers & Colonnaded Pavilions (Josephus War 5.181)
+  for (const dx of [-31, 31]) {
+    const doveBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 8.5, 12), mats.marbleWhite);
+    doveBase.position.set(dx, 4.25, 0);
+    doveBase.castShadow = true;
+    const doveCap = new THREE.Mesh(new THREE.ConeGeometry(4.8, 3.6, 12), mats.dressedLimestone);
+    doveCap.position.set(dx, 10.3, 0);
+    doveCap.castShadow = true;
+    palaceLocal.add(doveBase, doveCap);
+  }
+
   for (const cx of [-18, 18]) {
     for (const cz of [-20, -10, 10, 20]) {
       const cypress = new THREE.Mesh(new THREE.ConeGeometry(1.6, 8.5, 8), mats.foliageCypress);
@@ -143,8 +150,8 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   }
   palaceGroup.add(palaceLocal);
 
-  // Three Great Towers of Herod (Josephus War 5.161-175): Battered solid base + peristyle upper story + merlons
-  const towerSpecs: Array<[string, readonly [number, number], number, number]> = [
+  // Three Great Towers of Herod (Josephus War 5.161-175 & Holyland Model distinct silhouettes)
+  const towerSpecs: Array<['PhasaelTower' | 'HippicusTower' | 'MariammeTower', readonly [number, number], number, number]> = [
     ['PhasaelTower', SITE_GPS.phasaelTower, HEROD_TOWERS.phasael.w, HEROD_TOWERS.phasael.h],
     ['HippicusTower', SITE_GPS.hippicusTower, HEROD_TOWERS.hippicus.w, HEROD_TOWERS.hippicus.h],
     ['MariammeTower', SITE_GPS.mariammeTower, HEROD_TOWERS.mariamme.w, HEROD_TOWERS.mariamme.h],
@@ -163,50 +170,123 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     tGroup.name = name;
     tGroup.position.set(tx, tPod.floorY, tz);
 
-    // Lower solid Herodian rusticated ashlar shaft (55% of height)
-    const lowerH = th * 0.55;
+    const lowerH = th * 0.54;
     const lower = new THREE.Mesh(new THREE.BoxGeometry(tw, lowerH, tw), mats.ashlarWall);
     lower.position.y = lowerH / 2;
     lower.castShadow = true;
     lower.receiveShadow = true;
     tGroup.add(lower);
 
-    // Projecting mid-tower stone cornice belt
     const midBelt = new THREE.Mesh(new THREE.BoxGeometry(tw + 1.8, 1.3, tw + 1.8), mats.dressedLimestone);
     midBelt.position.y = lowerH;
     midBelt.castShadow = true;
     tGroup.add(midBelt);
 
-    // Upper royal apartment pavilion (slightly inset, marble/dressed limestone with windows)
     const upperH = th - lowerH;
-    const upperW = tw * 0.86;
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(upperW, upperH, upperW), mats.marbleWhite);
-    upper.position.y = lowerH + upperH / 2;
-    upper.castShadow = true;
-    upper.receiveShadow = true;
-    tGroup.add(upper);
+    const upperW = tw * 0.84;
 
-    addWindowRowX(tGroup, upperW * 0.65, 3, 1.2, 3.2, lowerH + upperH * 0.52, upperW / 2 + 0.3, mats);
-    addWindowRowX(tGroup, upperW * 0.65, 3, 1.2, 3.2, lowerH + upperH * 0.52, -upperW / 2 - 0.3, mats);
-    addWindowRowZ(tGroup, upperW * 0.65, 3, 1.2, 3.2, upperW / 2 + 0.3, lowerH + upperH * 0.52, mats);
-    addWindowRowZ(tGroup, upperW * 0.65, 3, 1.2, 3.2, -upperW / 2 - 0.3, lowerH + upperH * 0.52, mats);
+    if (name === 'PhasaelTower') {
+      // Phasael (90 cubits, Pharos-of-Alexandria silhouette): peristyle gallery + stepped inner turret
+      const galleryH = upperH * 0.42;
+      const galleryCore = new THREE.Mesh(
+        new THREE.BoxGeometry(upperW * 0.72, galleryH, upperW * 0.72),
+        mats.marbleWhite,
+      );
+      galleryCore.position.y = lowerH + galleryH / 2;
+      galleryCore.castShadow = true;
+      tGroup.add(galleryCore);
 
-    // Crown cornice + battlement merlons
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(upperW + 1.6, 1.1, upperW + 1.6), mats.marbleWhite);
-    crown.position.y = th + 0.55;
-    tGroup.add(crown);
-    addMerlonRowX(tGroup, upperW, 1.2, th + 1.1, upperW / 2 - 0.6, mats, 3.0, 1.5);
-    addMerlonRowX(tGroup, upperW, 1.2, th + 1.1, -upperW / 2 + 0.6, mats, 3.0, 1.5);
-    addMerlonRowZ(tGroup, upperW, 1.2, upperW / 2 - 0.6, th + 1.1, mats, 3.0, 1.5);
-    addMerlonRowZ(tGroup, upperW, 1.2, -upperW / 2 + 0.6, th + 1.1, mats, 3.0, 1.5);
+      // Peristyle columns around Phasael's mid-level royal gallery
+      const halfG = upperW * 0.48;
+      for (let i = -2; i <= 2; i++) {
+        const off = (i / 2) * (halfG - 0.8);
+        for (const [cx, cz] of [
+          [off, halfG],
+          [off, -halfG],
+          [halfG, off],
+          [-halfG, off],
+        ]) {
+          if (Math.abs(cx) === halfG && Math.abs(cz) === halfG && i !== -2) continue;
+          const col = new THREE.Mesh(towerColGeom, mats.marbleWhite);
+          col.scale.set(1, galleryH / 6.2, 1);
+          col.position.set(cx, lowerH + galleryH / 2, cz);
+          col.castShadow = true;
+          tGroup.add(col);
+        }
+      }
+      const galleryRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(upperW + 1.2, 1.1, upperW + 1.2),
+        mats.marbleWhite,
+      );
+      galleryRoof.position.y = lowerH + galleryH + 0.55;
+      tGroup.add(galleryRoof);
+
+      // Stepped upper fortress turret crowning Phasael
+      const turretH = upperH - galleryH;
+      const turretW = upperW * 0.68;
+      const turret = new THREE.Mesh(new THREE.BoxGeometry(turretW, turretH, turretW), mats.marbleWhite);
+      turret.position.y = lowerH + galleryH + turretH / 2;
+      turret.castShadow = true;
+      tGroup.add(turret);
+
+      addMerlonRowX(tGroup, turretW, 1.1, th + 0.4, turretW / 2 - 0.55, mats, 2.6, 1.5);
+      addMerlonRowX(tGroup, turretW, 1.1, th + 0.4, -turretW / 2 + 0.55, mats, 2.6, 1.5);
+      addMerlonRowZ(tGroup, turretW, 1.1, turretW / 2 - 0.55, th + 0.4, mats, 2.6, 1.5);
+      addMerlonRowZ(tGroup, turretW, 1.1, -turretW / 2 + 0.55, th + 0.4, mats, 2.6, 1.5);
+    } else if (name === 'MariammeTower') {
+      // Mariamne (55 cubits, most ornate royal apartment tower with marble belvedere & gilded trim)
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(upperW, upperH * 0.72, upperW), mats.marbleWhite);
+      upper.position.y = lowerH + (upperH * 0.72) / 2;
+      upper.castShadow = true;
+      tGroup.add(upper);
+
+      const goldFrieze = new THREE.Mesh(
+        new THREE.BoxGeometry(upperW + 0.8, 0.9, upperW + 0.8),
+        mats.gildedGold,
+      );
+      goldFrieze.position.y = lowerH + upperH * 0.72 + 0.45;
+      tGroup.add(goldFrieze);
+
+      const belvW = upperW * 0.76;
+      const belvH = upperH * 0.28;
+      const belv = new THREE.Mesh(new THREE.BoxGeometry(belvW, belvH, belvW), mats.marbleWhite);
+      belv.position.y = lowerH + upperH * 0.72 + belvH / 2;
+      belv.castShadow = true;
+      tGroup.add(belv);
+
+      addWindowRowX(tGroup, upperW * 0.65, 3, 1.1, 2.8, lowerH + upperH * 0.36, upperW / 2 + 0.3, mats);
+      addWindowRowX(tGroup, upperW * 0.65, 3, 1.1, 2.8, lowerH + upperH * 0.36, -upperW / 2 - 0.3, mats);
+      addMerlonRowX(tGroup, belvW, 1.0, th + 0.4, belvW / 2 - 0.5, mats, 2.4, 1.3);
+      addMerlonRowX(tGroup, belvW, 1.0, th + 0.4, -belvW / 2 + 0.5, mats, 2.4, 1.3);
+    } else {
+      // Hippicus (80 cubits, cistern story + double-tiered battlemented pavilion)
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(upperW, upperH, upperW), mats.marbleWhite);
+      upper.position.y = lowerH + upperH / 2;
+      upper.castShadow = true;
+      upper.receiveShadow = true;
+      tGroup.add(upper);
+
+      addWindowRowX(tGroup, upperW * 0.65, 3, 1.2, 3.2, lowerH + upperH * 0.52, upperW / 2 + 0.3, mats);
+      addWindowRowX(tGroup, upperW * 0.65, 3, 1.2, 3.2, lowerH + upperH * 0.52, -upperW / 2 - 0.3, mats);
+      addWindowRowZ(tGroup, upperW * 0.65, 3, 1.2, 3.2, upperW / 2 + 0.3, lowerH + upperH * 0.52, mats);
+      addWindowRowZ(tGroup, upperW * 0.65, 3, 1.2, 3.2, -upperW / 2 - 0.3, lowerH + upperH * 0.52, mats);
+
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(upperW + 1.6, 1.1, upperW + 1.6), mats.marbleWhite);
+      crown.position.y = th + 0.55;
+      tGroup.add(crown);
+      addMerlonRowX(tGroup, upperW, 1.2, th + 1.1, upperW / 2 - 0.6, mats, 3.0, 1.5);
+      addMerlonRowX(tGroup, upperW, 1.2, th + 1.1, -upperW / 2 + 0.6, mats, 3.0, 1.5);
+      addMerlonRowZ(tGroup, upperW, 1.2, upperW / 2 - 0.6, th + 1.1, mats, 3.0, 1.5);
+      addMerlonRowZ(tGroup, upperW, 1.2, -upperW / 2 + 0.6, th + 1.1, mats, 3.0, 1.5);
+    }
 
     palaceGroup.add(tGroup);
   }
   group.add(palaceGroup);
 
-  // 2. Hasmonean Palace (Peristyle courtyard palace overlooking Temple Mount)
+  // 2. Hasmonean Palace (Twin-Spired Holyland Model Silhouette + Agrippa's Temple-Viewing Dining Loggia)
   const [hasX, hasZ] = latLonToXZ(SITE_GPS.hasmoneanPalace[0], SITE_GPS.hasmoneanPalace[1]);
-  const hasPod = createRetainingPodium(hasX, hasZ, 64, 54, mats, {
+  const hasPod = createRetainingPodium(hasX, hasZ, 66, 56, mats, {
     padClearance: 1.0,
     skirtDepth: 5.0,
     name: 'HasmoneanPalacePodium',
@@ -216,11 +296,10 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   hasGroup.name = 'HasmoneanPalace';
   hasGroup.position.set(hasX, hasPod.floorY, hasZ);
 
-  // 3-wing U-shaped palace opening east toward Temple Mount with colonnaded loggia
   const hasWings: Array<[number, number, number, number, number]> = [
-    [60, 16, 14, 0, -18], // North wing
-    [60, 16, 14, 0, 18], // South wing
-    [18, 17, 50, -21, 0], // West main throne block
+    [60, 16, 14, 0, -18],
+    [60, 16, 14, 0, 18],
+    [18, 18, 50, -21, 0],
   ];
   for (const [w, h, d, dx, dz] of hasWings) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.dressedLimestone);
@@ -229,16 +308,30 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     m.receiveShadow = true;
     hasGroup.add(m);
   }
-  // Eastern colonnade viewing gallery overlooking the Temple Mount
+  // Iconic Twin Pyramid-Spired Corner Towers ("twin-spired Palace of the Hasmoneans" — SeeTheHolyLand)
+  for (const tz of [-19, 19]) {
+    const spireShaft = new THREE.Mesh(new THREE.BoxGeometry(11.5, 24.5, 11.5), mats.ashlarWall);
+    spireShaft.position.set(-22, 12.25, tz);
+    spireShaft.castShadow = true;
+    const spireRoof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 8.5, 4), mats.marbleWhite);
+    spireRoof.rotation.y = Math.PI / 4;
+    spireRoof.position.set(-22, 28.7, tz);
+    spireRoof.castShadow = true;
+    hasGroup.add(spireShaft, spireRoof);
+  }
+  // King Agrippa's Elevated Eastern Dining Loggia overlooking the Temple Mount (Josephus Ant. 20.8.11)
   for (let i = 0; i < 6; i++) {
     const col = new THREE.Mesh(civicColGeom, mats.marbleWhite);
     col.position.set(27, 4.1, -18 + (i / 5) * 36);
     col.castShadow = true;
     hasGroup.add(col);
   }
-  const hasLoggiaRoof = new THREE.Mesh(new THREE.BoxGeometry(7, 1.1, 40), mats.dressedLimestone);
+  const hasLoggiaRoof = new THREE.Mesh(new THREE.BoxGeometry(8, 1.2, 42), mats.marbleWhite);
   hasLoggiaRoof.position.set(27, 8.6, 0);
-  hasGroup.add(hasLoggiaRoof);
+  const agrippaPavilion = new THREE.Mesh(new THREE.BoxGeometry(12, 6.5, 22), mats.marbleWhite);
+  agrippaPavilion.position.set(24, 12.4, 0);
+  agrippaPavilion.castShadow = true;
+  hasGroup.add(hasLoggiaRoof, agrippaPavilion);
   addWindowRowZ(hasGroup, 36, 6, 1.5, 2.8, -30.2, 11.5, mats);
   group.add(hasGroup);
 
@@ -264,7 +357,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   conRoof.position.y = 14.1;
   conGroup.add(conRoof);
 
-  // Portico colonnade on east facade
   for (let i = 0; i < 6; i++) {
     const c = new THREE.Mesh(civicColGeom, mats.marbleWhite);
     c.position.set(21, 4.1, -12 + (i / 5) * 24);
@@ -302,7 +394,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     m.receiveShadow = true;
     caiaphas.add(m);
   }
-  // Courtyard peristyle columns & central mikveh/cistern
   for (const sx of [-8.5, 0, 8.5]) {
     for (const sz of [-8.5, 8.5]) {
       const c = new THREE.Mesh(civicColGeom, mats.marbleWhite);
@@ -361,7 +452,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   silGroup.name = 'PoolOfSiloam';
   silGroup.position.set(silX, silPod.floorY, silZ);
 
-  // Stepped Herodian stone embankments descending into the pool
   for (let step = 0; step < 3; step++) {
     const rim = new THREE.Mesh(
       new THREE.BoxGeometry(68.6 - step * 3.2, 0.75, 46 - step * 3.2),
@@ -375,7 +465,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   siloamWater.position.y = 1.95;
   silGroup.add(siloamWater);
 
-  // Flanking colonnaded porticoes on north & east edges of Pool of Siloam
   for (let i = 0; i < 8; i++) {
     const c = new THREE.Mesh(civicColGeom, mats.marbleWhite);
     c.scale.set(0.75, 0.78, 0.75);
@@ -441,7 +530,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     basin.position.set(0, 0.3, dz);
     betGroup.add(basin);
   }
-  // 3 East-West porticoes (North, Central Dividing 5th Portico, South) + 2 North-South side porticoes
   for (const dz of [-44, 0, 44]) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(68, 1.1, 6.2), mats.dressedLimestone);
     roof.position.set(0, 8.6, dz);
@@ -475,7 +563,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   golGroup.name = 'GolgothaQuarry';
   golGroup.position.set(golX, golPod.floorY, golZ);
 
-  // Multi-tiered quarried limestone bedrock spur ("Place of the Skull")
   const ledge1 = new THREE.Mesh(new THREE.BoxGeometry(36, 3.6, 30), mats.quarryStone);
   ledge1.position.set(-4, 1.8, 2);
   ledge1.castShadow = true;
@@ -490,7 +577,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   skullDome.castShadow = true;
   golGroup.add(ledge1, ledge2, skullDome);
 
-  // Rock-cut garden tomb facade with rolling stone disc nearby
   const tombRock = new THREE.Mesh(new THREE.BoxGeometry(10, 6.2, 8), mats.quarryStone);
   tombRock.position.set(-18, 3.1, -12);
   tombRock.castShadow = true;
@@ -503,7 +589,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   group.add(golGroup);
 
   // 9. Kidron Valley Second Temple Funerary Monuments (Absalom's Pillar, Benei Hezir, Zechariah)
-  // Monument 1: Pillar of Absalom (cube base + engaged Ionic pilasters + drum + concave conical spire)
   const [absX, absZ] = latLonToXZ(31.77715, 35.23895);
   const absPod = createRetainingPodium(absX, absZ, 11, 11, mats, {
     padClearance: 0.6,
@@ -527,7 +612,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   absGroup.add(absCube, absCornice, absDrum, absSpire);
   group.add(absGroup);
 
-  // Monument 2: Tomb of Benei Hezir (rock-cut Doric distyle-in-antis porch)
   const [bhX, bhZ] = latLonToXZ(31.77645, 35.23885);
   const bhPod = createRetainingPodium(bhX, bhZ, 11, 11, mats, {
     padClearance: 0.6,
@@ -546,7 +630,6 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   bhGroup.add(bhBlock, bhPorch);
   group.add(bhGroup);
 
-  // Monument 3: Tomb of Zechariah (monolithic cube + stepped pyramid roof)
   const [zecX, zecZ] = latLonToXZ(31.77625, 35.2388);
   const zecPod = createRetainingPodium(zecX, zecZ, 11, 11, mats, {
     padClearance: 0.6,
@@ -567,10 +650,9 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   zecGroup.add(zecCube, zecPyramid);
   group.add(zecGroup);
 
-
-  // 10. Herodian Theater (Holyland Model Upper City SE Slope: stepped semicircular cavea + scaenae frons)
-  const [thX, thZ] = latLonToXZ(31.77515, 35.23235);
-  const thPod = createRetainingPodium(thX, thZ, 52, 42, mats, {
+  // 10. Herodian Theater (Upgraded: 6-tier cavea + radial klimakes + upper colonnade + pedimented scaenae frons)
+  const [thX, thZ] = latLonToXZ(SITE_GPS.herodianTheater[0], SITE_GPS.herodianTheater[1]);
+  const thPod = createRetainingPodium(thX, thZ, 54, 44, mats, {
     padClearance: 0.8,
     skirtDepth: 5.5,
     name: 'HerodianTheaterPodium',
@@ -581,10 +663,9 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   thGroup.position.set(thX, thPod.floorY, thZ);
   thGroup.rotation.y = Math.PI * 0.12;
 
-  // Semicircular tiered limestone cavea seating (6 concentric half-cylinder steps)
   for (let tier = 0; tier < 6; tier++) {
-    const outerR = 23 - tier * 2.4;
-    const innerR = outerR - 2.3;
+    const outerR = 23.5 - tier * 2.45;
+    const innerR = outerR - 2.35;
     const tierH = 1.4 + (5 - tier) * 1.45;
     const arcShape = new THREE.Shape();
     arcShape.absarc(0, 0, outerR, 0, Math.PI, false);
@@ -597,25 +678,43 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
     tierMesh.receiveShadow = true;
     thGroup.add(tierMesh);
   }
-  // Stage house (scaenae frons) with classical colonnade
-  const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(36, 1.5, 7.5), mats.marbleWhite);
-  stageDeck.position.set(0, 0.75, 4.2);
-  const scaena = new THREE.Mesh(new THREE.BoxGeometry(34, 9.5, 2.2), mats.dressedLimestone);
-  scaena.position.set(0, 4.75, 7.8);
+  // Upper colonnaded portico (porticus in summa cavea) crowning the outer theater rim
+  const rimColCount = 11;
+  for (let i = 0; i < rimColCount; i++) {
+    const ang = (Math.PI * (i + 0.5)) / rimColCount;
+    const rx = Math.cos(ang) * 22.0;
+    const rz = -Math.sin(ang) * 22.0;
+    const col = new THREE.Mesh(towerColGeom, mats.marbleWhite);
+    col.scale.set(0.85, 0.85, 0.85);
+    col.position.set(rx, 8.65 + 2.6, rz);
+    col.castShadow = true;
+    thGroup.add(col);
+  }
+  // Classical orchestra paving + two-story pedimented scaenae frons
+  const orchestra = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 8.8, 0.4, 24, 1, false, 0, Math.PI), mats.marbleWhite);
+  orchestra.rotation.y = Math.PI / 2;
+  orchestra.position.set(0, 0.2, 0);
+  const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(38, 1.5, 8.0), mats.marbleWhite);
+  stageDeck.position.set(0, 0.75, 4.4);
+  const scaena = new THREE.Mesh(new THREE.BoxGeometry(36, 11.2, 2.4), mats.dressedLimestone);
+  scaena.position.set(0, 5.6, 8.2);
   scaena.castShadow = true;
-  thGroup.add(stageDeck, scaena);
+  const scaenaCornice = new THREE.Mesh(new THREE.BoxGeometry(37.5, 0.9, 3.2), mats.marbleWhite);
+  scaenaCornice.position.set(0, 11.5, 8.2);
+  const scaenaPortal = createMonumentalPortal(9.0, 9.5, 3.0, mats, { withPediment: true });
+  scaenaPortal.position.set(0, 1.5, 7.6);
+  thGroup.add(orchestra, stageDeck, scaena, scaenaCornice, scaenaPortal);
   for (let i = 0; i < 6; i++) {
     const col = new THREE.Mesh(civicColGeom, mats.marbleWhite);
-    col.position.set(-13 + (i / 5) * 26, 4.1, 6.2);
+    col.position.set(-14 + (i / 5) * 28, 4.8, 6.4);
     col.castShadow = true;
     thGroup.add(col);
   }
   group.add(thGroup);
 
-  // 11. Palaces of Queen Helena of Adiabene (Holyland Model Ophel / City of David ridge)
-  // Parthian-style multi-court palace with warm ochre/mud-brick plaster towers & stepped parapets
-  const [helX, helZ] = latLonToXZ(31.77455, 35.23615);
-  const helPod = createRetainingPodium(helX, helZ, 54, 48, mats, {
+  // 11. Palaces of Queen Helena of Adiabene & Monobazus (Parthian mud-brick ochre palaces on Ophel/City of David)
+  const [helX, helZ] = latLonToXZ(SITE_GPS.adiabenePalaces[0], SITE_GPS.adiabenePalaces[1]);
+  const helPod = createRetainingPodium(helX, helZ, 56, 54, mats, {
     padClearance: 0.9,
     skirtDepth: 5.5,
     name: 'AdiabenePalacePodium',
@@ -626,35 +725,42 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   helGroup.position.set(helX, helPod.floorY, helZ);
 
   const helWings: Array<[number, number, number, number, number]> = [
-    [48, 10.5, 11, 0, -16],
-    [48, 10.5, 11, 0, 16],
-    [11, 10.5, 42, -18.5, 0],
-    [11, 10.5, 42, 18.5, 0],
+    [50, 11.0, 11.5, 0, -17],
+    [50, 11.0, 11.5, 0, 17],
+    [11.5, 11.0, 44, -19, 0],
+    [11.5, 11.0, 44, 19, 0],
   ];
   for (const [w, h, d, dx, dz] of helWings) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.plasterHouse);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.parthianBrick);
     m.position.set(dx, h / 2, dz);
     m.castShadow = true;
     m.receiveShadow = true;
     helGroup.add(m);
   }
-  // Twin Parthian corner towers & central courtyard pool
-  for (const [tx, tz] of [[-18.5, -16], [18.5, 16]]) {
-    const pt = new THREE.Mesh(new THREE.BoxGeometry(11.5, 15.5, 11.5), mats.terraceStone);
-    pt.position.set(tx, 7.75, tz);
+  // 4 Parthian Corner Towers with Stepped Mesopotamian Battlements & Arched Iwan Portal
+  for (const [tx, tz, th] of [
+    [-19, -17, 16.5],
+    [19, -17, 15.0],
+    [-19, 17, 15.0],
+    [19, 17, 16.5],
+  ]) {
+    const pt = new THREE.Mesh(new THREE.BoxGeometry(11.5, th, 11.5), mats.parthianBrick);
+    pt.position.set(tx, th / 2, tz);
     pt.castShadow = true;
     helGroup.add(pt);
-    addMerlonRowX(helGroup, 10.5, 1.0, 15.5, tz + 5.1, mats, 2.5, 1.2, tx);
-    addMerlonRowX(helGroup, 10.5, 1.0, 15.5, tz - 5.1, mats, 2.5, 1.2, tx);
+    addMerlonRowX(helGroup, 10.5, 1.0, th, tz + 5.1, mats, 2.5, 1.35, tx);
+    addMerlonRowX(helGroup, 10.5, 1.0, th, tz - 5.1, mats, 2.5, 1.35, tx);
   }
-  const helPool = new THREE.Mesh(new THREE.BoxGeometry(10, 0.45, 10), mats.waterPool);
+  const helIwan = createMonumentalPortal(9.5, 10.0, 3.2, mats, { withPediment: false });
+  helIwan.position.set(0, 0, -11.4);
+  const helPool = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 12), mats.waterPool);
   helPool.position.set(0, 0.25, 0);
-  helGroup.add(helPool);
+  helGroup.add(helIwan, helPool);
   group.add(helGroup);
 
-  // 12. Upper Market (Agora) Colonnaded Plaza (Holyland Model Upper City east of Herod's Palace)
-  const [agoX, agoZ] = latLonToXZ(31.77605, 35.23055);
-  const agoPod = createRetainingPodium(agoX, agoZ, 56, 46, mats, {
+  // 12. Upper Market (Agora) Full 4-Sided Peristyle Colonnaded Plaza + Central Fountain + Market Stalls
+  const [agoX, agoZ] = latLonToXZ(SITE_GPS.upperMarketAgora[0], SITE_GPS.upperMarketAgora[1]);
+  const agoPod = createRetainingPodium(agoX, agoZ, 58, 48, mats, {
     padClearance: 0.7,
     skirtDepth: 4.5,
     name: 'UpperMarketAgoraPodium',
@@ -664,29 +770,49 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   agoGroup.name = 'UpperMarketAgora';
   agoGroup.position.set(agoX, agoPod.floorY, agoZ);
 
-  for (const dz of [-19, 19]) {
-    const stoaRoof = new THREE.Mesh(new THREE.BoxGeometry(50, 0.9, 6.2), mats.dressedLimestone);
+  for (const dz of [-20, 20]) {
+    const stoaRoof = new THREE.Mesh(new THREE.BoxGeometry(52, 0.95, 6.4), mats.dressedLimestone);
     stoaRoof.position.set(0, 8.4, dz);
     stoaRoof.castShadow = true;
     agoGroup.add(stoaRoof);
     for (let i = 0; i < 8; i++) {
       const col = new THREE.Mesh(civicColGeom, mats.marbleWhite);
-      col.position.set(-22 + (i / 7) * 44, 4.1, dz + (dz < 0 ? 2.2 : -2.2));
+      col.position.set(-23 + (i / 7) * 46, 4.1, dz + (dz < 0 ? 2.2 : -2.2));
       col.castShadow = true;
       agoGroup.add(col);
     }
   }
-  // Covered market stalls inside the Agora plaza
-  for (const sx of [-14, 0, 14]) {
-    const stall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.2, 5.0), mats.linenAwning);
-    stall.position.set(sx, 1.6, 0);
-    stall.castShadow = true;
-    agoGroup.add(stall);
+  for (const dx of [-24, 24]) {
+    const sideRoof = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.95, 36), mats.dressedLimestone);
+    sideRoof.position.set(dx, 8.4, 0);
+    sideRoof.castShadow = true;
+    agoGroup.add(sideRoof);
+    for (let i = 0; i < 5; i++) {
+      const col = new THREE.Mesh(civicColGeom, mats.marbleWhite);
+      col.position.set(dx + (dx < 0 ? 2.0 : -2.0), 4.1, -12 + (i / 4) * 24);
+      col.castShadow = true;
+      agoGroup.add(col);
+    }
+  }
+  // Central Agora Stone Fountain Basin & Woven Linen Market Stalls
+  const agoraFountain = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 1.3, 14), mats.marbleWhite);
+  agoraFountain.position.set(0, 0.65, 0);
+  const agoraWater = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.35, 14), mats.waterPool);
+  agoraWater.position.set(0, 1.2, 0);
+  agoGroup.add(agoraFountain, agoraWater);
+
+  for (const sx of [-13, 13]) {
+    for (const sz of [-7.5, 7.5]) {
+      const stall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.2, 4.8), mats.linenAwning);
+      stall.position.set(sx, 1.6, sz);
+      stall.castShadow = true;
+      agoGroup.add(stall);
+    }
   }
   group.add(agoGroup);
 
-  // 13. Tomb of Huldah (Ophel) & David's Tomb (Upper City / Mount Zion) from Holyland Model
-  const [hulX, hulZ] = latLonToXZ(31.77525, 35.23655);
+  // 13. Tomb of Huldah (Ophel) & David's Tomb (Upper City / Mount Zion)
+  const [hulX, hulZ] = latLonToXZ(SITE_GPS.tombOfHuldah[0], SITE_GPS.tombOfHuldah[1]);
   const hulPod = createRetainingPodium(hulX, hulZ, 16, 16, mats, {
     padClearance: 0.6,
     skirtDepth: 4.5,
@@ -706,7 +832,7 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   hulGroup.add(hulBase, hulDome);
   group.add(hulGroup);
 
-  const [davX, davZ] = latLonToXZ(31.77315, 35.23045);
+  const [davX, davZ] = latLonToXZ(SITE_GPS.davidsTomb[0], SITE_GPS.davidsTomb[1]);
   const davPod = createRetainingPodium(davX, davZ, 22, 18, mats, {
     padClearance: 0.7,
     skirtDepth: 4.5,
@@ -723,6 +849,87 @@ export function buildHeroLandmarksGroup(mats: MuseumMaterialSet): THREE.Group {
   davPortal.position.set(0, 0, 6.6);
   davGroup.add(davHall, davPortal);
   group.add(davGroup);
+
+  // 14. Monument of King Alexander Jannaeus (Holyland Model NE Bezetha near Bethesda / Sheepmarket)
+  const [janX, janZ] = latLonToXZ(
+    SITE_GPS.monumentAlexanderJannaeus[0],
+    SITE_GPS.monumentAlexanderJannaeus[1],
+  );
+  const janPod = createRetainingPodium(janX, janZ, 22, 22, mats, {
+    padClearance: 0.7,
+    skirtDepth: 4.8,
+    name: 'MonumentAlexanderJannaeusPodium',
+  });
+  group.add(janPod.podiumGroup);
+  const janGroup = new THREE.Group();
+  janGroup.name = 'MonumentAlexanderJannaeus';
+  janGroup.position.set(janX, janPod.floorY, janZ);
+  const janCube = new THREE.Mesh(new THREE.BoxGeometry(13.5, 9.5, 13.5), mats.dressedLimestone);
+  janCube.position.y = 4.75;
+  janCube.castShadow = true;
+  const janCornice = new THREE.Mesh(new THREE.BoxGeometry(15.0, 1.1, 15.0), mats.marbleWhite);
+  janCornice.position.y = 9.9;
+  const janDrum = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 4.5, 16), mats.marbleWhite);
+  janDrum.position.y = 12.6;
+  janDrum.castShadow = true;
+  const janSpire = new THREE.Mesh(new THREE.ConeGeometry(5.6, 10.5, 16), mats.marbleWhite);
+  janSpire.position.y = 20.1;
+  janSpire.castShadow = true;
+  janGroup.add(janCube, janCornice, janDrum, janSpire);
+  group.add(janGroup);
+
+  // 15. Monumental Tomb of John Hyrcanus (Holyland Model NW of Herod's Towers / Citadel)
+  const [hyrX, hyrZ] = latLonToXZ(SITE_GPS.tombOfJohnHyrcanus[0], SITE_GPS.tombOfJohnHyrcanus[1]);
+  const hyrPod = createRetainingPodium(hyrX, hyrZ, 24, 24, mats, {
+    padClearance: 0.7,
+    skirtDepth: 4.8,
+    name: 'TombOfJohnHyrcanusPodium',
+  });
+  group.add(hyrPod.podiumGroup);
+  const hyrGroup = new THREE.Group();
+  hyrGroup.name = 'TombOfJohnHyrcanus';
+  hyrGroup.position.set(hyrX, hyrPod.floorY, hyrZ);
+  const hyrBase = new THREE.Mesh(new THREE.BoxGeometry(16, 8.5, 16), mats.ashlarWall);
+  hyrBase.position.y = 4.25;
+  hyrBase.castShadow = true;
+  const hyrTholos = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.2, 6.2, 14), mats.marbleWhite);
+  hyrTholos.position.y = 11.6;
+  hyrTholos.castShadow = true;
+  const hyrRoof = new THREE.Mesh(new THREE.ConeGeometry(6.6, 6.8, 14), mats.dressedLimestone);
+  hyrRoof.position.y = 18.1;
+  hyrRoof.castShadow = true;
+  const hyrPortal = createMonumentalPortal(6.8, 7.2, 2.5, mats, { withPediment: true });
+  hyrPortal.position.set(0, 0, 8.2);
+  hyrGroup.add(hyrBase, hyrTholos, hyrRoof, hyrPortal);
+  group.add(hyrGroup);
+
+  // 16. Synagogue of the Freedmen / Theodotus Synagogue (Holyland Model Southern Ophel / City of David)
+  const [synX, synZ] = latLonToXZ(SITE_GPS.synagogueOfFreedmen[0], SITE_GPS.synagogueOfFreedmen[1]);
+  const synPod = createRetainingPodium(synX, synZ, 34, 28, mats, {
+    padClearance: 0.7,
+    skirtDepth: 5.0,
+    name: 'SynagogueOfFreedmenPodium',
+  });
+  group.add(synPod.podiumGroup);
+  const synGroup = new THREE.Group();
+  synGroup.name = 'SynagogueOfFreedmen';
+  synGroup.position.set(synX, synPod.floorY, synZ);
+  const synHall = new THREE.Mesh(new THREE.BoxGeometry(24, 9.5, 16), mats.dressedLimestone);
+  synHall.position.set(-2, 4.75, -3);
+  synHall.castShadow = true;
+  synHall.receiveShadow = true;
+  const synCornice = new THREE.Mesh(new THREE.BoxGeometry(25.2, 0.85, 17.2), mats.marbleWhite);
+  synCornice.position.set(-2, 9.8, -3);
+  const synPortal = createMonumentalPortal(6.5, 7.6, 2.2, mats, { withPediment: true });
+  synPortal.position.set(-2, 0, 5.2);
+  // Pilgrim hostel wing & ritual mikveh (Theodotus Inscription)
+  const synHostel = new THREE.Mesh(new THREE.BoxGeometry(10, 6.2, 8), mats.plasterHouse);
+  synHostel.position.set(9, 3.1, 7.5);
+  synHostel.castShadow = true;
+  const synMikveh = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.45, 5.5), mats.waterPool);
+  synMikveh.position.set(-6, 0.25, 9.0);
+  synGroup.add(synHall, synCornice, synPortal, synHostel, synMikveh);
+  group.add(synGroup);
 
   return group;
 }

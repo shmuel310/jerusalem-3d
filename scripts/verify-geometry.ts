@@ -1,6 +1,6 @@
 /**
  * Headless Geographical, Architectural, 4K PBR Texture, Zero-Sinking Terrain & Bilingual
- * Content Verification Suite for Second Temple Jerusalem (AD 30-33).
+ * Content Verification Suite for Second Temple Jerusalem (AD 30-33 + Holyland Model Upgrade).
  * Run with: npm run verify
  */
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ import {
 import { getElevationASL, sampleFootprintStats } from '../src/core/terrain';
 import { generateCityHouseSpecs } from '../src/builders/cityFabric';
 import bedrockData from '../src/data/bedrock-grid.json';
-import { LANDMARKS } from '../src/data/landmarks';
+import { DISTRICTS, LANDMARKS } from '../src/data/landmarks';
 import { PASSION_STAGES } from '../src/data/routes';
 
 interface Check {
@@ -115,7 +115,7 @@ assertCheck(
   `royalStoaRoofType=${TEMPLE_MOUNT.royalStoaRoofType}`,
 );
 assertCheck(
-  'Third Wall (AD 41-44) excluded from AD 30-33 scene',
+  'Third Wall (AD 41-44) excluded from default AD 30-33 scene',
   TEMPLE_MOUNT.hasThirdWallInAD30 === false,
   `hasThirdWallInAD30=${TEMPLE_MOUNT.hasThirdWallInAD30}`,
 );
@@ -229,6 +229,14 @@ const heroFootprints: Array<[string, readonly [number, number], number, number]>
   ['PoolOfSiloam', SITE_GPS.poolOfSiloam, 74, 52],
   ['PoolOfBethesda', SITE_GPS.poolOfBethesda, 72, 98],
   ['GolgothaQuarry', SITE_GPS.golgotha, 54, 46],
+  ['HerodianTheater', SITE_GPS.herodianTheater, 70, 56],
+  ['AdiabenePalaces', SITE_GPS.adiabenePalaces, 58, 52],
+  ['UpperMarketAgora', SITE_GPS.upperMarketAgora, 58, 54],
+  ['TombOfHuldah', SITE_GPS.tombOfHuldah, 26, 26],
+  ['DavidsTomb', SITE_GPS.davidsTomb, 32, 32],
+  ['MonumentAlexanderJannaeus', SITE_GPS.monumentAlexanderJannaeus, 24, 24],
+  ['TombOfJohnHyrcanus', SITE_GPS.tombOfJohnHyrcanus, 24, 24],
+  ['SynagogueOfFreedmen', SITE_GPS.synagogueOfFreedmen, 34, 28],
 ];
 let heroGrounded = 0;
 let maxHeroSlope = 0;
@@ -260,18 +268,20 @@ assertCheck(
   `${housesGrounded}/${houses.length} houses verified`,
 );
 
-// 11. Phase 2-4 Bilingual Data Completeness (14 Landmarks + 7 Passion Stages)
+// 11. Bilingual Data Completeness (30+ Holyland Model Landmarks + 5 Districts + 7 Passion Stages)
 const allBilingualValid =
-  LANDMARKS.length >= 14 &&
+  LANDMARKS.length >= 30 &&
   LANDMARKS.every(
     (l) => l.name.en && l.name['zh-Hant'] && l.summary.en && l.summary['zh-Hant'] && l.scripture.en,
   ) &&
+  DISTRICTS.length === 5 &&
+  DISTRICTS.every((d) => d.name.en && d.name['zh-Hant'] && d.subtitle.en && d.subtitle['zh-Hant']) &&
   PASSION_STAGES.length === 7 &&
   PASSION_STAGES.every((s) => s.title.en && s.title['zh-Hant'] && s.detail.en && s.detail['zh-Hant']);
 assertCheck(
-  'Bilingual dataset complete (14+ landmarks, 7 Last Day stages, EN & zh-Hant)',
+  'Bilingual dataset complete (30+ Holyland Model landmarks, 5 districts, 7 Last Day stages, EN & zh-Hant)',
   allBilingualValid,
-  `landmarks=${LANDMARKS.length}, stages=${PASSION_STAGES.length}`,
+  `landmarks=${LANDMARKS.length}, districts=${DISTRICTS.length}, stages=${PASSION_STAGES.length}`,
 );
 
 let failed = 0;

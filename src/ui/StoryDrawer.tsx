@@ -1,6 +1,6 @@
 import React from 'react';
-import { BookOpen, Info, Ruler, X } from 'lucide-react';
-import { LANDMARKS, PrecisionLevel } from '../data/landmarks';
+import { BookOpen, Info, MapPin, Ruler, X } from 'lucide-react';
+import { DISTRICT_LABELS, LANDMARKS, PrecisionLevel } from '../data/landmarks';
 import { useAppStore } from '../store/useAppStore';
 
 const PRECISION_BADGES: Record<
@@ -37,16 +37,23 @@ export const StoryDrawer: React.FC = () => {
   if (!landmark) return null;
 
   const badge = PRECISION_BADGES[landmark.precision];
+  const districtLabel = DISTRICT_LABELS[landmark.district][lang];
 
   return (
     <aside className="pointer-events-auto fixed bottom-4 right-4 top-20 z-20 flex w-80 flex-col overflow-hidden rounded-2xl border border-limestone-300/20 bg-limestone-900/90 shadow-2xl backdrop-blur-md">
       <div className="flex items-start justify-between gap-2 border-b border-limestone-300/15 p-3.5">
         <div>
-          <span
-            className={`mb-1.5 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}
-          >
-            {isZh ? badge.zh : badge.en}
-          </span>
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}
+            >
+              {isZh ? badge.zh : badge.en}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-limestone-300/25 bg-limestone-700/40 px-2 py-0.5 text-[10px] font-medium text-limestone-200">
+              <MapPin className="h-2.5 w-2.5 text-gold-400" />
+              {districtLabel}
+            </span>
+          </div>
           <h2 className="font-serif text-base font-bold leading-snug text-limestone-50">
             {landmark.name[lang]}
           </h2>
@@ -72,8 +79,8 @@ export const StoryDrawer: React.FC = () => {
             />
             <figcaption className="px-2.5 py-1.5 text-[10px] text-limestone-300">
               {isZh
-                ? '博物館建築復原參考圖（依 Ritmeyer & Notley 考證）'
-                : 'Museum architectural reference plate (grounded in Ritmeyer & Notley)'}
+                ? '博物館建築復原參考圖（依聖地模型、Ritmeyer & Notley 考證）'
+                : 'Museum architectural reference plate (Holyland Model, Ritmeyer & Notley)'}
             </figcaption>
           </figure>
         )}
@@ -83,7 +90,7 @@ export const StoryDrawer: React.FC = () => {
         <div className="rounded-xl border border-gold-400/20 bg-gold-400/5 p-2.5">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-gold-400">
             <BookOpen className="h-3.5 w-3.5" />
-            <span>{isZh ? '聖經經文出處' : 'Scripture References'}</span>
+            <span>{isZh ? '聖經與古史出處' : 'Scripture & Historical Sources'}</span>
           </div>
           <p className="text-limestone-100">{landmark.scripture[lang]}</p>
         </div>
@@ -107,8 +114,8 @@ export const StoryDrawer: React.FC = () => {
 
       <footer className="border-t border-limestone-300/15 px-3.5 py-2 text-[10px] text-limestone-300/80">
         {isZh
-          ? '資料依據：Ritmeyer (2015)；Notley (2015)；約瑟夫；《米示拿·尺寸篇》'
-          : 'Sources: Ritmeyer (2015); Notley (2015); Josephus; Mishnah Middot'}
+          ? '資料依據：以色列博物館聖地模型；Ritmeyer；Notley；約瑟夫；《米示拿·尺寸篇》'
+          : 'Sources: Israel Museum Holyland Model (Avi-Yonah); Ritmeyer; Notley; Josephus; Mishnah Middot'}
       </footer>
     </aside>
   );

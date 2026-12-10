@@ -17,8 +17,9 @@ export interface SanctuaryBuildOptions {
 
 /**
  * Museum-grade Three.js builder for Herod's Temple Sanctuary & Inner Sacred Precinct
- * styled after the Israel Museum 1:50 Holyland Model (image_1904b6.jpg) and grounded in
- * Ritmeyer (pp. 26-30, 122-125) and Mishnah Middot 1:1-5:4.
+ * styled after the Israel Museum 1:50 Holyland Model (Michael Avi-Yonah) and grounded in
+ * Ritmeyer (pp. 26-30, 122-125), BAR ("What Did Herod's Temple Look Like?"), Josephus,
+ * and Mishnah Middot 1:1-5:4.
  * Oriented facing East (+X) with Ritmeyer's 4.223-degree skew over es-Sakhra (0, 0).
  */
 export function buildSanctuaryGroup(
@@ -105,7 +106,7 @@ export function buildSanctuaryGroup(
   innerFloor.receiveShadow = true;
   group.add(innerFloor);
 
-  // 3. Articulated Inner Court Enclosure Walls (FIXED flush pilasters, cornices & battlements)
+  // 3. Articulated Inner Court Enclosure Walls (flush pilasters, cornices & battlements)
   const addArticulatedWall = (
     w: number,
     h: number,
@@ -121,7 +122,6 @@ export function buildSanctuaryGroup(
     wall.receiveShadow = true;
     group.add(wall);
 
-    // Projecting cornice molding
     const cornice = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.7, 0.75, d + 0.7),
       mats.marbleWhite,
@@ -130,7 +130,6 @@ export function buildSanctuaryGroup(
     cornice.castShadow = true;
     group.add(cornice);
 
-    // Flush engaged pilasters: thickness protrudes 0.4m on each side of wall thickness ONLY
     const span = alongX ? w : d;
     const wallThick = alongX ? d : w;
     const pCount = Math.max(4, Math.floor(span / 10));
@@ -153,7 +152,6 @@ export function buildSanctuaryGroup(
     pilInst.instanceMatrix.needsUpdate = true;
     group.add(pilInst);
 
-    // Crisp battlement merlons
     if (alongX) {
       addMerlonRowX(group, w - 2, d * 0.45, y + h / 2 + 0.75, z, mats, 3.4, 1.15, x);
     } else {
@@ -169,7 +167,7 @@ export function buildSanctuaryGroup(
   const nicanorX = courtCenterX + totalLen / 2 - SANCTUARY.courtOfWomenSize;
   addArticulatedWall(wallT, wallH + 1.5, courtW, nicanorX, courtY + (wallH + 1.5) / 2, 0, false);
 
-  // 4. Six Majestic Crenelated Corner & Dividing Fortress Towers (matching image_1904b6.jpg!)
+  // 4. Six Majestic Crenelated Corner & Dividing Fortress Towers (Holyland Model)
   const addPrecinctTower = (tx: number, tz: number, th = 22.5, tw = 11.5) => {
     const tGroup = new THREE.Group();
     tGroup.position.set(tx, courtY, tz);
@@ -187,7 +185,6 @@ export function buildSanctuaryGroup(
     crown.castShadow = true;
     tGroup.add(midBelt, crown);
 
-    // Recessed embrasure slits on upper tower
     addWindowRowX(tGroup, tw * 0.6, 2, 0.85, 2.0, th * 0.8, tw / 2 + 0.25, mats);
     addWindowRowX(tGroup, tw * 0.6, 2, 0.85, 2.0, th * 0.8, -tw / 2 - 0.25, mats);
     addWindowRowZ(tGroup, tw * 0.6, 2, 0.85, 2.0, tw / 2 + 0.25, th * 0.8, mats);
@@ -203,7 +200,6 @@ export function buildSanctuaryGroup(
 
   const eastWallX = courtCenterX + totalLen / 2;
   const westWallX = courtCenterX - totalLen / 2;
-  // 4 Outer Corners + 2 Dividing-Wall Bastion Towers
   addPrecinctTower(westWallX, -courtW / 2, 23, 12);
   addPrecinctTower(westWallX, courtW / 2, 23, 12);
   addPrecinctTower(nicanorX, -courtW / 2, 23.5, 12.5);
@@ -235,6 +231,19 @@ export function buildSanctuaryGroup(
     addSideGate(gx, courtW / 2, 0, 'SouthInnerCourtGate');
   }
   addSideGate(eastWallX, 0, Math.PI / 2, 'BeautifulGateEast');
+
+  // Chamber of Hewn Stone (Lishkat HaGazit) straddling the SE Inner Court Wall (Middot 5:4)
+  const gazitGroup = new THREE.Group();
+  gazitGroup.name = 'ChamberOfHewnStone';
+  gazitGroup.position.set(nicanorX - 11, courtY, courtW / 2 - 4.2);
+  const gazitHall = new THREE.Mesh(new THREE.BoxGeometry(15, 11.2, 11), mats.marbleWhite);
+  gazitHall.position.y = 5.6;
+  gazitHall.castShadow = true;
+  gazitHall.receiveShadow = true;
+  const gazitCornice = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.9, 12.2), mats.dressedLimestone);
+  gazitCornice.position.y = 11.5;
+  gazitGroup.add(gazitHall, gazitCornice);
+  group.add(gazitGroup);
 
   // 5. Ornate Classical Nicanor Gate (Marble Portico + Golden Trim + Corinthian Bronze Doors)
   const nicanorGroup = new THREE.Group();
@@ -282,7 +291,7 @@ export function buildSanctuaryGroup(
     group.add(step);
   }
 
-  // 4 Corner Chambers of the Court of the Women with interior peristyle colonnades (image_1904b6.jpg)
+  // 4 Corner Chambers of the Court of the Women (Nazarites, Wood, Lepers, Oils) + Perimeter Gallery
   const cwCenterX = nicanorX + SANCTUARY.courtOfWomenSize / 2;
   const chamberSize = 18.5;
   const chamberColGeom = createCorinthianColumnGeometry(0.4, 0.34, 7.6, 10);
@@ -293,7 +302,6 @@ export function buildSanctuaryGroup(
       const chGroup = new THREE.Group();
       chGroup.position.set(chX, courtY, chZ);
 
-      // 4 perimeter stone walls + cornice rim (open-roof chamber per Middot 2:5)
       const w1 = new THREE.Mesh(new THREE.BoxGeometry(chamberSize, 8.8, 1.5), mats.dressedLimestone);
       w1.position.set(0, 4.4, -chamberSize / 2 + 0.75);
       const w2 = w1.clone();
@@ -308,7 +316,6 @@ export function buildSanctuaryGroup(
         chGroup.add(wall);
       }
 
-      // Interior colonnade peristyle
       for (const ix of [-5.2, 0, 5.2]) {
         for (const iz of [-5.2, 5.2]) {
           const c = new THREE.Mesh(chamberColGeom, mats.marbleWhite);
@@ -318,6 +325,39 @@ export function buildSanctuaryGroup(
         }
       }
       group.add(chGroup);
+    }
+  }
+
+  // Women's Balcony Colonnade & 13 Trumpet-Shaped Bronze Treasury Chests (Shofarot — Luke 21:1-4)
+  const shofarGeom = new THREE.CylinderGeometry(0.32, 0.62, 1.35, 10);
+  const shofarInst = new THREE.InstancedMesh(shofarGeom, mats.corinthianBronze, 13);
+  shofarInst.castShadow = true;
+  for (let i = 0; i < 13; i++) {
+    const isNorth = i < 7;
+    const slot = isNorth ? i : i - 7;
+    const totalSlots = isNorth ? 7 : 6;
+    const sx = cwCenterX - 12 + (slot / Math.max(1, totalSlots - 1)) * 24;
+    const sz = isNorth ? -courtW / 2 + 5.0 : courtW / 2 - 5.0;
+    dummy.position.set(sx, courtY + 0.85, sz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    shofarInst.setMatrixAt(i, dummy.matrix);
+  }
+  shofarInst.instanceMatrix.needsUpdate = true;
+  group.add(shofarInst);
+
+  for (const side of [-1, 1]) {
+    const galleryDeck = new THREE.Mesh(new THREE.BoxGeometry(28, 0.8, 4.2), mats.dressedLimestone);
+    galleryDeck.position.set(cwCenterX, courtY + 6.4, side * (courtW / 2 - 3.6));
+    galleryDeck.castShadow = true;
+    group.add(galleryDeck);
+    for (let i = 0; i < 6; i++) {
+      const col = new THREE.Mesh(chamberColGeom, mats.marbleWhite);
+      col.scale.set(0.82, 0.82, 0.82);
+      col.position.set(cwCenterX - 11.5 + (i / 5) * 23, courtY + 3.2, side * (courtW / 2 - 5.2));
+      col.castShadow = true;
+      group.add(col);
     }
   }
 
@@ -402,7 +442,7 @@ export function buildSanctuaryGroup(
     }
   }
 
-  // 7. HEROD'S TEMPLE SANCTUARY (Grand White-Marble & Radiant Gold Centerpiece — image_1904b6.jpg)
+  // 7. HEROD'S TEMPLE SANCTUARY (Grand White-Marble & Radiant Gold Centerpiece — Holyland Model)
   const sancX = altarX - 36;
   const sancBaseY = courtY + SANCTUARY.foundationHeight;
 
@@ -440,10 +480,10 @@ export function buildSanctuaryGroup(
 
   // Recessed golden-framed Porch surround on Eastern Facade
   const goldFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 28.0, 17.5),
+    new THREE.BoxGeometry(1.1, 28.5, 18.0),
     mats.gildedGold,
   );
-  goldFrame.position.set(facadeX + facadeDepth / 2 + 0.35, sancBaseY + 14.0, 0);
+  goldFrame.position.set(facadeX + facadeDepth / 2 + 0.35, sancBaseY + 14.25, 0);
   group.add(goldFrame);
 
   // 4 Colossal Fluted Corinthian Columns with Gilded Capitals & Bases on Sanctuary Front
@@ -459,18 +499,36 @@ export function buildSanctuaryGroup(
     col.receiveShadow = true;
     group.add(col);
 
-    // Gilded Corinthian Capital Collar & Base Plinth
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.6, 3.8), mats.gildedGold);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.8, 3.9), mats.gildedGold);
     cap.position.set(facadeX + facadeDepth / 2 + 1.8, sancBaseY + SANCTUARY.facadeHeight - 7.8, cz);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, 3.8), mats.marbleWhite);
-    base.position.set(facadeX + facadeDepth / 2 + 1.8, sancBaseY + 0.9, cz);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.9, 3.9), mats.marbleWhite);
+    base.position.set(facadeX + facadeDepth / 2 + 1.8, sancBaseY + 0.95, cz);
     group.add(cap, base);
   }
 
-  // Towering Porch Doorway + 5 Graduated Gold Lintel Beams (Amaltara) + Sculpted Golden Vine
-  const doorway = new THREE.Mesh(new THREE.BoxGeometry(3.2, 22.5, 11.2), mats.darkRecess);
+  // Towering Porch Doorway + Colossal 49 ft x 24.5 ft Gilded Doors (Josephus / BAR Avi-Yonah Model)
+  // + Outer Babylonian Tapestry Curtain + 5 Graduated Gold Lintel Beams (Amaltara)
+  const doorway = new THREE.Mesh(new THREE.BoxGeometry(3.4, 22.5, 11.2), mats.darkRecess);
   doorway.position.set(facadeX + facadeDepth / 2 + 0.25, sancBaseY + 11.25, 0);
   group.add(doorway);
+
+  // Colossal recessed gilded double doors (scaled to Josephus's 49 ft x 24.5 ft / 15 m x 7.5 m inner gate)
+  for (const side of [-1, 1]) {
+    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 16.5, 3.65), mats.gildedGold);
+    doorLeaf.position.set(facadeX + facadeDepth / 2 + 0.9, sancBaseY + 8.3, side * 1.95);
+    doorLeaf.rotation.y = side * 0.22; // Slightly ajar revealing the Babylonian curtain
+    doorLeaf.castShadow = true;
+    group.add(doorLeaf);
+  }
+  const outerTapestry = new THREE.Mesh(new THREE.BoxGeometry(0.35, 18.0, 9.6), mats.tapestryVeil);
+  outerTapestry.position.set(facadeX + facadeDepth / 2 + 0.55, sancBaseY + 9.2, 0);
+  const curtainRod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 10.6, 10),
+    mats.gildedGold,
+  );
+  curtainRod.rotation.x = Math.PI / 2;
+  curtainRod.position.set(facadeX + facadeDepth / 2 + 0.95, sancBaseY + 18.4, 0);
+  group.add(outerTapestry, curtainRod);
 
   for (let b = 0; b < 5; b++) {
     const beamSpan = 13.0 + b * 2.0;
@@ -480,13 +538,29 @@ export function buildSanctuaryGroup(
     group.add(beam);
   }
 
+  // Sculpted Golden Vine with 14 Hanging Golden Grape Clusters (Josephus War 5.210; John 15:1)
   const goldenVine = new THREE.Mesh(
-    new THREE.TorusGeometry(5.2, 0.45, 12, 24, Math.PI),
+    new THREE.TorusGeometry(5.2, 0.42, 12, 24, Math.PI),
     mats.gildedGold,
   );
   goldenVine.position.set(facadeX + facadeDepth / 2 + 1.35, sancBaseY + 22.6, 0);
   goldenVine.rotation.y = Math.PI / 2;
   group.add(goldenVine);
+
+  const grapeGeom = new THREE.DodecahedronGeometry(0.45, 0);
+  const grapeInst = new THREE.InstancedMesh(grapeGeom, mats.gildedGold, 14);
+  for (let g = 0; g < 14; g++) {
+    const ang = (Math.PI * (g + 0.5)) / 14;
+    const gz = Math.cos(ang) * 5.0;
+    const gy = sancBaseY + 22.1 + Math.sin(ang) * 4.85;
+    dummy.position.set(facadeX + facadeDepth / 2 + 1.48, gy, gz);
+    dummy.scale.set(0.8, 1.35, 0.8);
+    dummy.rotation.set(0, g * 0.5, 0);
+    dummy.updateMatrix();
+    grapeInst.setMatrixAt(g, dummy.matrix);
+  }
+  grapeInst.instanceMatrix.needsUpdate = true;
+  group.add(grapeInst);
 
   // Narrower Rear Sanctuary ("like a lion": 70 cubits wide lower, cohesive monumental upper crown)
   const bodyLen = SANCTUARY.bodyLength - facadeDepth;
@@ -501,7 +575,40 @@ export function buildSanctuaryGroup(
   lowerBody.receiveShadow = true;
   group.add(lowerBody);
 
-  // Rhythmic Engaged Marble Pilasters along North, South, and West Sanctuary Walls (image_1904b6.jpg!)
+  // 38 Three-Story Side Chambers (Tza'lot — Middot 4:3) hugging North, South & West Sanctuary Flanks
+  for (const side of [-1, 1]) {
+    const sideChamber = new THREE.Mesh(
+      new THREE.BoxGeometry(bodyLen - 2.5, 22.0, 4.2),
+      mats.dressedLimestone,
+    );
+    sideChamber.position.set(bodyX - 0.5, sancBaseY + 11.0, side * (SANCTUARY.bodyWidth / 2 + 2.1));
+    sideChamber.castShadow = true;
+    sideChamber.receiveShadow = true;
+    group.add(sideChamber);
+
+    // 3 horizontal story cornice bands + recessed clerestory slits on the 3-story side chambers
+    for (const sy of [7.5, 14.8, 22.0]) {
+      const band = new THREE.Mesh(
+        new THREE.BoxGeometry(bodyLen - 1.8, 0.55, 4.8),
+        mats.marbleWhite,
+      );
+      band.position.set(bodyX - 0.5, sancBaseY + sy, side * (SANCTUARY.bodyWidth / 2 + 2.1));
+      group.add(band);
+    }
+    addWindowRowX(
+      group,
+      bodyLen - 8,
+      7,
+      1.1,
+      1.8,
+      sancBaseY + 18.2,
+      side * (SANCTUARY.bodyWidth / 2 + 4.35),
+      mats,
+      bodyX - 0.5,
+    );
+  }
+
+  // Rhythmic Engaged Marble Pilasters along North & South Sanctuary Walls (Holyland Model)
   const sidePilCount = 8;
   const sidePilGeom = new THREE.BoxGeometry(1.6, 35.0, 1.2);
   for (const side of [-1, 1]) {
@@ -520,7 +627,6 @@ export function buildSanctuaryGroup(
     pInst.instanceMatrix.needsUpdate = true;
     group.add(pInst);
 
-    // Gilded pilaster capitals along upper sanctuary cornice
     const capInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 1.3, 1.5), mats.gildedGold, sidePilCount);
     for (let i = 0; i < sidePilCount; i++) {
       const px = bodyX - bodyLen / 2 + 2.5 + (i / (sidePilCount - 1)) * (bodyLen - 5.0);
@@ -545,7 +651,6 @@ export function buildSanctuaryGroup(
 
   // Unified Classical Entablature & Radiant Golden Crown wrapping ALL FOUR SIDES of the Sanctuary
   const entabY = sancBaseY + SANCTUARY.facadeHeight;
-  // Front facade gilded frieze + marble cornice + golden parapet
   const facadeFrieze = new THREE.Mesh(
     new THREE.BoxGeometry(facadeDepth + 3.0, 2.2, SANCTUARY.facadeWidth + 2.4),
     mats.gildedGold,
@@ -569,7 +674,6 @@ export function buildSanctuaryGroup(
   facadeGoldRim.position.set(facadeX + 0.5, entabY + 2.4, 0);
   group.add(facadeFrieze, facadeCornice, facadeParapet, facadeGoldRim);
 
-  // Rear body gilded frieze + marble cornice + golden rim
   const rearFrieze = new THREE.Mesh(
     new THREE.BoxGeometry(bodyLen + 0.6, 1.8, SANCTUARY.bodyWidth + 0.6),
     mats.gildedGold,
@@ -587,14 +691,13 @@ export function buildSanctuaryGroup(
   rearGoldRim.position.set(bodyX, entabY + 0.5, 0);
   group.add(rearFrieze, rearCornice, rearGoldRim);
 
-  // Radiant Golden Spikes (Kali'a Orev) crowning ALL FOUR SIDES of the Sanctuary roof (image_1904b6.jpg!)
+  // Radiant Golden Spikes (Kali'a Orev) crowning ALL FOUR SIDES of the Sanctuary roof
   const spikeGeom = new THREE.ConeGeometry(0.28, 2.3, 6);
   const frontSpikes = 28;
   const sideSpikes = 20;
   const totalSpikes = frontSpikes + sideSpikes * 2 + 18;
   const spikeInst = new THREE.InstancedMesh(spikeGeom, mats.gildedGold, totalSpikes);
   let sIdx = 0;
-  // East front ridge
   for (let i = 0; i < frontSpikes; i++) {
     const sz = -SANCTUARY.facadeWidth / 2 + 1.2 + (i / (frontSpikes - 1)) * (SANCTUARY.facadeWidth - 2.4);
     dummy.position.set(facadeX + facadeDepth / 2 + 0.9, entabY + 3.8, sz);
@@ -603,7 +706,6 @@ export function buildSanctuaryGroup(
     dummy.updateMatrix();
     spikeInst.setMatrixAt(sIdx++, dummy.matrix);
   }
-  // North & South body ridges
   for (const side of [-1, 1]) {
     for (let i = 0; i < sideSpikes; i++) {
       const sx = bodyX - bodyLen / 2 + 1.5 + (i / (sideSpikes - 1)) * (bodyLen - 3.0);
@@ -612,7 +714,6 @@ export function buildSanctuaryGroup(
       spikeInst.setMatrixAt(sIdx++, dummy.matrix);
     }
   }
-  // West back ridge
   for (let i = 0; i < 18; i++) {
     const sz = -SANCTUARY.bodyWidth / 2 + 1.5 + (i / 17) * (SANCTUARY.bodyWidth - 3.0);
     dummy.position.set(bodyX - bodyLen / 2 + 0.5, entabY + 2.0, sz);
