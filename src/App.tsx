@@ -4,7 +4,8 @@ import { TopBar } from './ui/TopBar';
 import { TimelinePlayer } from './ui/TimelinePlayer';
 import { StoryDrawer } from './ui/StoryDrawer';
 import { WalkStudyCard } from './ui/WalkStudyCard';
-import { useAppStore, WalkLens } from './store/useAppStore';
+import { SolarGisHud } from './ui/SolarGisHud';
+import { RenderStyle, useAppStore, WalkLens } from './store/useAppStore';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -50,6 +51,9 @@ export const App: React.FC = () => {
     toggleHolyland66,
     toggleLabels,
     toggleDistricts,
+    toggleContours,
+    toggleHorizonHills,
+    setRenderStyle,
     setLang,
     setActiveStage,
     enterWalk,
@@ -63,6 +67,10 @@ export const App: React.FC = () => {
     const langParam = params.get('lang');
     if (langParam === 'zh-Hant' || langParam === 'en') {
       setLang(langParam);
+    }
+    const styleParam = params.get('style');
+    if (styleParam === 'photoreal' || styleParam === 'clay' || styleParam === 'gis') {
+      setRenderStyle(styleParam);
     }
 
     const walkParam = params.get('walk');
@@ -103,7 +111,6 @@ export const App: React.FC = () => {
         if (e.key === 'Escape') {
           exitWalk();
         }
-        // Conflicting orbit shortcuts (D, X, R, Q, H, M, L) are intentionally disabled in walk mode
         return;
       }
 
@@ -115,6 +122,13 @@ export const App: React.FC = () => {
       if (k === 'm') toggleModernOverlay();
       if (k === 'd') toggleDistricts();
       if (k === 'l') toggleLabels();
+      if (k === 'c') toggleContours();
+      if (k === 'b') toggleHorizonHills();
+      if (k === 'v') {
+        const order: RenderStyle[] = ['photoreal', 'clay', 'gis'];
+        const next = order[(order.indexOf(state.renderStyle) + 1) % order.length];
+        setRenderStyle(next);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -126,6 +140,9 @@ export const App: React.FC = () => {
     toggleHolyland66,
     toggleLabels,
     toggleDistricts,
+    toggleContours,
+    toggleHorizonHills,
+    setRenderStyle,
     setLang,
     setActiveStage,
     enterWalk,
@@ -138,6 +155,7 @@ export const App: React.FC = () => {
         <JerusalemScene />
       </SceneErrorBoundary>
       <TopBar />
+      <SolarGisHud />
       <TimelinePlayer />
       <StoryDrawer />
       <WalkStudyCard />

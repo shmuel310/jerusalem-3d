@@ -4,7 +4,7 @@ import { Stars } from '@react-three/drei';
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { TEMPLE_MOUNT } from '../core/constants';
+import { getJerusalemSolarTelemetry, TEMPLE_MOUNT } from '../core/constants';
 import { latLonToXZ, SITE_GPS } from '../core/geo';
 import { getTerrainY } from '../core/terrain';
 import { useAppStore } from '../store/useAppStore';
@@ -192,14 +192,7 @@ function SoaringBirds({ lightMode }: { lightMode: boolean }) {
  * Flickering Dusk & Night Torchlight Braziers illuminating the Temple Porch, Altar,
  * Southern Steps Plaza, Royal Stoa, and Herod's Royal Palace.
  */
-function DuskNightTorches({ hour }: { hour: number }) {
-  const isDuskOrNight = hour < 6.4 || hour > 17.2;
-  const nightFactor = isDuskOrNight
-    ? hour < 6.4
-      ? Math.min(1, (6.4 - hour) / 1.2)
-      : Math.min(1, (hour - 17.2) / 1.2)
-    : 0;
-
+function DuskNightTorches({ nightFactor }: { nightFactor: number }) {
   const [palX, palZ] = useMemo(() => latLonToXZ(SITE_GPS.herodsPalace[0], SITE_GPS.herodsPalace[1]), []);
   const palY = useMemo(() => getTerrainY(palX, palZ) + 22, [palX, palZ]);
   const light1 = useRef<THREE.PointLight | null>(null);
@@ -242,19 +235,38 @@ function DuskNightTorches({ hour }: { hour: number }) {
 }
 
 /**
- * Realistic Atmospheric Haze, Altar Smoke, Live Birds, Dusk Torches,
- * and Filmic Post-Processing (N8AO + Subtle HDR Bloom + Vignette + ACES Filmic in High mode;
- * skipped in Light mode for responsive performance on phones and older laptops).
+ * Concept Studio ArchViz Atmospheric Perspective, Altar Smoke, Live Birds, Dusk Torches,
+ * and Filmic Post-Processing (Crisp Architectural N8AO + Subtle HDR Bloom + Vignette + ACES Filmic).
  */
 export const CinematicAtmosphere: React.FC = () => {
   const hour = useAppStore((s) => s.hour);
+  const season = useAppStore((s) => s.season);
   const quality = useAppStore((s) => s.quality);
+  const renderStyle = useAppStore((s) => s.renderStyle);
   const lightMode = quality === 'light';
-  const isNight = hour < 5.6 || hour > 18.8;
-  const isGolden = (hour >= 5.6 && hour <= 8.0) || (hour >= 15.5 && hour <= 18.8);
 
-  const fogColor = isNight ? '#0e1525' : isGolden ? '#dfccb2' : '#cfdbe6';
-  const fogDensity = isNight ? 0.00038 : isGolden ? 0.00026 : 0.0002;
+  const telemetry = useMemo(() => getJerusalemSolarTelemetry(hour, 950, season), [hour, season]);
+  const altDeg = telemetry.altitudeDeg;
+  const isNight = altDeg < -2.0;
+  const isGolden = altDeg >= -2.0 && altDeg < 22.0;
+  const nightFactor = altDeg < 12 ? Math.max(0, Math.min(1, (12 - altDeg) / 14)) : 0;
+
+  const fogColor = isNight
+    ? '#0d1424'
+    : renderStyle === 'clay'
+      ? '#e8e4dc'
+      : isGolden
+        ? '#e2cdb0'
+        : '#d4e0ec';
+  const fogDensity = isNight
+    ? 0.00028
+    : renderStyle === 'gis'
+      ? 0.00012
+      : renderStyle === 'clay'
+        ? 0.00016
+        : isGolden
+          ? 0.00021
+          : 0.00016;
 
   return (
     <>
@@ -262,10 +274,10 @@ export const CinematicAtmosphere: React.FC = () => {
 
       {isNight && (
         <>
-          <color attach="background" args={['#0a101d']} />
+          <color attach="background" args={['#09101d']} />
           <Stars
-            radius={1800}
-            depth={120}
+            radius={2600}
+            depth={180}
             count={lightMode ? 900 : 2800}
             factor={4}
             saturation={0.2}
@@ -275,27 +287,27 @@ export const CinematicAtmosphere: React.FC = () => {
         </>
       )}
 
-      <AltarIncenseSmoke lightMode={lightMode} />
-      <SoaringBirds lightMode={lightMode} />
-      <DuskNightTorches hour={hour} />
+      {renderStyle !== 'clay' && <AltarIncenseSmoke lightMode={lightMode} />}
+      {renderStyle !== 'clay' && <SoaringBirds lightMode={lightMode} />}
+      <DuskNightTorches nightFactor={nightFactor} />
 
       {!lightMode && (
         <PostFXErrorBoundary>
           <EffectComposer multisampling={4}>
             <N8AO
               halfRes
-              aoRadius={7.5}
-              distanceFalloff={1.15}
-              intensity={2.0}
-              color="#1c150e"
+              aoRadius={5.5}
+              distanceFalloff={0.85}
+              intensity={renderStyle === 'clay' ? 3.1 : 2.35}
+              color={renderStyle === 'clay' ? '#2c2822' : '#1a140d'}
             />
             <Bloom
               mipmapBlur
-              luminanceThreshold={1.08}
-              luminanceSmoothing={0.25}
-              intensity={0.34}
+              luminanceThreshold={1.06}
+              luminanceSmoothing={0.24}
+              intensity={renderStyle === 'clay' ? 0.12 : 0.32}
             />
-            <Vignette eskil={false} offset={0.26} darkness={0.28} />
+            <Vignette eskil={false} offset={0.28} darkness={renderStyle === 'clay' ? 0.18 : 0.24} />
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           </EffectComposer>
         </PostFXErrorBoundary>

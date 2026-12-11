@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { SolarSeason } from '../core/constants';
 import { findWalkById, getPublishedWalks } from '../data/walks';
 
 export type Language = 'en' | 'zh-Hant';
@@ -6,6 +7,7 @@ export type EraFilter = 'all' | 'holyland' | 'early' | 'ministry' | 'passion' | 
 export type AppMode = 'orbit' | 'walk';
 export type WalkLens = 'passage' | 'of' | 'behind' | 'inFront';
 export type DisplayQuality = 'high' | 'light';
+export type RenderStyle = 'photoreal' | 'clay' | 'gis';
 
 export type CameraPresetId =
   | 'overview'
@@ -41,6 +43,10 @@ interface AppState {
   lang: Language;
   mode: AppMode;
   quality: DisplayQuality;
+  renderStyle: RenderStyle;
+  season: SolarSeason;
+  showContours: boolean;
+  showHorizonHills: boolean;
   soundEnabled: boolean;
   era: EraFilter;
   activeStage: number; // 0..6 for the 7-stage Last Day route
@@ -69,6 +75,10 @@ interface AppState {
   setLang: (lang: Language) => void;
   setQuality: (quality: DisplayQuality) => void;
   toggleQuality: () => void;
+  setRenderStyle: (style: RenderStyle) => void;
+  setSeason: (season: SolarSeason) => void;
+  toggleContours: () => void;
+  toggleHorizonHills: () => void;
   setSoundEnabled: (enabled: boolean) => void;
   toggleSound: () => void;
   setEra: (era: EraFilter) => void;
@@ -105,6 +115,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   lang: 'en',
   mode: 'orbit',
   quality: 'high',
+  renderStyle: 'photoreal',
+  season: 'spring',
+  showContours: false,
+  showHorizonHills: true,
   soundEnabled: false, // Off by default; user must opt in
   era: 'lastday',
   activeStage: 0,
@@ -132,6 +146,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   setLang: (lang) => set({ lang }),
   setQuality: (quality) => set({ quality }),
   toggleQuality: () => set((s) => ({ quality: s.quality === 'high' ? 'light' : 'high' })),
+  setRenderStyle: (renderStyle) =>
+    set((s) => ({
+      renderStyle,
+      showContours: renderStyle === 'gis' ? true : s.showContours,
+    })),
+  setSeason: (season) => set({ season }),
+  toggleContours: () => set((s) => ({ showContours: !s.showContours })),
+  toggleHorizonHills: () => set((s) => ({ showHorizonHills: !s.showHorizonHills })),
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
   setEra: (era) => set({ era }),

@@ -87,18 +87,43 @@ export const HEROD_TOWERS = {
   mariamme: { w: 20 * ROYAL_CUBIT, h: 55 * ROYAL_CUBIT },
 };
 
+export type SolarSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export const SOLAR_SEASON_DECLINATION: Record<
+  SolarSeason,
+  { declDeg: number; labelEn: string; labelZh: string }
+> = {
+  spring: { declDeg: 9.5, labelEn: 'Apr 14 · Passover', labelZh: '4月14日 · 逾越節' },
+  summer: { declDeg: 23.44, labelEn: 'Jun 21 · Summer', labelZh: '6月21日 · 夏至' },
+  autumn: { declDeg: -8.5, labelEn: 'Oct 15 · Sukkot', labelZh: '10月15日 · 住棚節' },
+  winter: { declDeg: -23.44, labelEn: 'Dec 21 · Winter', labelZh: '12月21日 · 冬至' },
+};
+
+export interface SolarTelemetry {
+  position: [number, number, number];
+  altitudeDeg: number;
+  azimuthDeg: number;
+  azimuthRad: number;
+  compass: string;
+}
+
+const COMPASS_DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+
 /**
- * Compute sun vector for Jerusalem (31.778 deg N) in mid-April (Passover season).
- * @param hour Local solar hour (0..24)
+ * Computes full astronomical solar position & telemetry for Jerusalem (31.778°N, 35.235°E).
  */
-export function getJerusalemSunPosition(hour: number, radius = 950): [number, number, number] {
+export function getJerusalemSolarTelemetry(
+  hour: number,
+  radius = 950,
+  season: SolarSeason = 'spring',
+): SolarTelemetry {
   const lat = (31.778 * Math.PI) / 180;
-  const decl = (9.5 * Math.PI) / 180; // mid-April solar declination
+  const decl = (SOLAR_SEASON_DECLINATION[season].declDeg * Math.PI) / 180;
   const hourAngle = ((hour - 12) * 15 * Math.PI) / 180;
 
   const sinAlt =
     Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(hourAngle);
-  const alt = Math.asin(Math.max(-0.35, Math.min(1, sinAlt)));
+  const alt = Math.asin(Math.max(-0.45, Math.min(1, sinAlt)));
 
   const cosAz =
     (Math.sin(decl) - Math.sin(alt) * Math.sin(lat)) /
@@ -111,5 +136,28 @@ export function getJerusalemSunPosition(hour: number, radius = 950): [number, nu
   const horiz = radius * Math.cos(alt);
   const x = horiz * Math.sin(az);
   const z = -horiz * Math.cos(az);
-  return [x, y, z];
+
+  const azimuthDeg = ((az * 180) / Math.PI + 360) % 360;
+  const altitudeDeg = (alt * 180) / Math.PI;
+  const compass = COMPASS_DIRS[Math.round(azimuthDeg / 22.5) % 16];
+
+  return {
+    position: [x, y, z],
+    altitudeDeg,
+    azimuthDeg,
+    azimuthRad: az,
+    compass,
+  };
+}
+
+/**
+ * Compute sun vector for Jerusalem (31.778 deg N) for the selected season (default mid-April Passover).
+ * @param hour Local solar hour (0..24)
+ */
+export function getJerusalemSunPosition(
+  hour: number,
+  radius = 950,
+  season: SolarSeason = 'spring',
+): [number, number, number] {
+  return getJerusalemSolarTelemetry(hour, radius, season).position;
 }

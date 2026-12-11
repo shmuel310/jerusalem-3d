@@ -14,6 +14,108 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+/** Lightweight non-indexed box merger for instanced architectural sub-assemblies. */
+function mergeSimpleBoxes(
+  boxes: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number }>,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+
+  const template = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+  const tPos = template.attributes.position;
+  const tNorm = template.attributes.normal;
+  const tUv = template.attributes.uv;
+
+  for (const b of boxes) {
+    for (let i = 0; i < tPos.count; i++) {
+      positions.push(
+        tPos.getX(i) * b.sx + b.x,
+        tPos.getY(i) * b.sy + b.y,
+        tPos.getZ(i) * b.sz + b.z,
+      );
+      normals.push(tNorm.getX(i), tNorm.getY(i), tNorm.getZ(i));
+      uvs.push(tUv.getX(i), tUv.getY(i));
+    }
+  }
+  template.dispose();
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geom;
+}
+
+/**
+ * Hollow 4-wall roof parapet rim (unit footprint 1×1×1) so every Jerusalem rooftop
+ * reads as a true sunken stone terrace that catches crisp architectural shadows.
+ */
+function createHollowParapetGeometry(): THREE.BufferGeometry {
+  const t = 0.085;
+  return mergeSimpleBoxes([
+    { x: 0, y: 0, z: 0.5 - t / 2, sx: 1.0, sy: 1.0, sz: t },
+    { x: 0, y: 0, z: -0.5 + t / 2, sx: 1.0, sy: 1.0, sz: t },
+    { x: 0.5 - t / 2, y: 0, z: 0, sx: t, sy: 1.0, sz: 1.0 - t * 2 },
+    { x: -0.5 + t / 2, y: 0, z: 0, sx: t, sy: 1.0, sz: 1.0 - t * 2 },
+  ]);
+}
+
+/**
+ * Multi-bay Mediterranean facade apertures (3 upper-story recessed windows per face +
+ * ground-floor doorway openings) in unit building coordinates (-0.5..+0.5).
+ */
+function createMultiBayFenestrationGeometry(): THREE.BufferGeometry {
+  const boxes: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number }> = [];
+  const winOffsets = [-0.27, 0, 0.27];
+  const winW = 0.11;
+  const winH = 0.17;
+  const winY = 0.21;
+  const depth = 0.04;
+
+  // Front (+Z) & Back (-Z) upper windows
+  for (const ox of winOffsets) {
+    boxes.push({ x: ox, y: winY, z: 0.5, sx: winW, sy: winH, sz: depth });
+    boxes.push({ x: ox, y: winY, z: -0.5, sx: winW, sy: winH, sz: depth });
+  }
+  // East (+X) & West (-X) upper windows
+  for (const oz of winOffsets) {
+    boxes.push({ x: 0.5, y: winY, z: oz, sx: depth, sy: winH, sz: winW });
+    boxes.push({ x: -0.5, y: winY, z: oz, sx: depth, sy: winH, sz: winW });
+  }
+  // Ground-floor recessed doorway portals (front & east)
+  boxes.push({ x: 0, y: -0.26, z: 0.5, sx: 0.14, sy: 0.34, sz: depth });
+  boxes.push({ x: 0.5, y: -0.26, z: 0, sx: depth, sy: 0.34, sz: 0.14 });
+
+  return mergeSimpleBoxes(boxes);
+}
+
+/**
+ * Open-frame rooftop timber shade pergola (4 slim corner posts + slatted canopy beams)
+ * replacing solid wooden cubes for realistic Mediterranean roofscapes.
+ */
+function createOpenPergolaGeometry(): THREE.BufferGeometry {
+  const postT = 0.08;
+  const postH = 0.88;
+  const px = 0.44;
+  const pz = 0.44;
+  return mergeSimpleBoxes([
+    // 4 corner posts
+    { x: -px, y: -0.06, z: -pz, sx: postT, sy: postH, sz: postT },
+    { x: px, y: -0.06, z: -pz, sx: postT, sy: postH, sz: postT },
+    { x: -px, y: -0.06, z: pz, sx: postT, sy: postH, sz: postT },
+    { x: px, y: -0.06, z: pz, sx: postT, sy: postH, sz: postT },
+    // Perimeter beams
+    { x: 0, y: 0.41, z: -pz, sx: 1.0, sy: 0.1, sz: 0.09 },
+    { x: 0, y: 0.41, z: pz, sx: 1.0, sy: 0.1, sz: 0.09 },
+    // Slatted shade rafters
+    { x: -0.3, y: 0.46, z: 0, sx: 0.09, sy: 0.07, sz: 1.04 },
+    { x: -0.1, y: 0.46, z: 0, sx: 0.09, sy: 0.07, sz: 1.04 },
+    { x: 0.1, y: 0.46, z: 0, sx: 0.09, sy: 0.07, sz: 1.04 },
+    { x: 0.3, y: 0.46, z: 0, sx: 0.09, sy: 0.07, sz: 1.04 },
+  ]);
+}
+
 export interface CityHouseSpec {
   x: number;
   z: number;
@@ -115,10 +217,11 @@ export function generateCityHouseSpecs(): CityHouseSpec[] {
 }
 
 /**
- * Open-world AAA InstancedMesh city fabric with ZERO-SINKING terrain grounding,
- * organic 4-lobe Mediterranean Olive trees, Cypress spires, 1,100 hillside scrub tufts,
- * Kidron limestone boulders, linen market awnings, and 360 human-scale (1.75 m) pilgrims
- * bringing First-Century Jerusalem to living scale.
+ * Open-world ArchViz InstancedMesh city fabric with ZERO-SINKING terrain grounding,
+ * hollow rooftop parapet terraces, multi-bay recessed window/doorway facades,
+ * offset rooftop upper rooms (aliyah), open-frame timber shade pergolas,
+ * dry-stone Judean agricultural terrace walls, organic 4-lobe Mediterranean Olive trees,
+ * Cypress spires, 1,100 hillside scrub tufts, and Kidron limestone outcrops.
  */
 export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const group = new THREE.Group();
@@ -135,25 +238,45 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   const n = houses.length;
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const hollowParapetGeom = createHollowParapetGeometry();
+  const fenestrationGeom = createMultiBayFenestrationGeometry();
+  const openPergolaGeom = createOpenPergolaGeometry();
+
   const plinthInst = new THREE.InstancedMesh(unitBox, mats.terraceStone, n);
   const bodyInst = new THREE.InstancedMesh(unitBox, mats.plasterHouse, n);
-  const parapetInst = new THREE.InstancedMesh(unitBox, mats.dressedLimestone, n);
-  const windowBandInst = new THREE.InstancedMesh(unitBox, mats.darkRecess, n);
+  const corniceInst = new THREE.InstancedMesh(unitBox, mats.dressedLimestone, n);
+  const parapetInst = new THREE.InstancedMesh(hollowParapetGeom, mats.dressedLimestone, n);
+  const fenestrationInst = new THREE.InstancedMesh(fenestrationGeom, mats.darkRecess, n);
 
   const pergolaHouses = houses.filter((h) => h.hasPergola);
-  const pergolaInst = new THREE.InstancedMesh(unitBox, mats.cedarWood, pergolaHouses.length);
+  const pergolaInst = new THREE.InstancedMesh(openPergolaGeom, mats.cedarWood, pergolaHouses.length);
+
+  // Offset rooftop upper-room chambers (aliyah) on ~46% of houses for authentic Mediterranean skyline
+  const aliyahIndices: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (i % 7 === 0 || i % 3 === 1) aliyahIndices.push(i);
+  }
+  const aliyahInst = new THREE.InstancedMesh(unitBox, mats.plasterHouse, aliyahIndices.length);
+  const aliyahCapInst = new THREE.InstancedMesh(hollowParapetGeom, mats.dressedLimestone, aliyahIndices.length);
 
   plinthInst.castShadow = true;
   plinthInst.receiveShadow = true;
   bodyInst.castShadow = true;
   bodyInst.receiveShadow = true;
   bodyInst.name = 'InstancedJerusalemHouses';
+  corniceInst.castShadow = true;
+  corniceInst.receiveShadow = true;
   parapetInst.castShadow = true;
   parapetInst.receiveShadow = true;
   pergolaInst.castShadow = true;
+  aliyahInst.castShadow = true;
+  aliyahInst.receiveShadow = true;
+  aliyahCapInst.castShadow = true;
 
   const color = new THREE.Color();
   let pIdx = 0;
+  let aIdx = 0;
+  const aliyahSet = new Set(aliyahIndices);
 
   houses.forEach((b, i) => {
     const stats = sampleFootprintStats(b.x, b.z, b.w, b.d, b.rot, 3);
@@ -162,7 +285,7 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     const plinthH = Math.max(1.4, floorY - baseY);
 
     dummy.position.set(b.x, baseY + plinthH / 2, b.z);
-    dummy.scale.set(b.w + 0.7, plinthH, b.d + 0.7);
+    dummy.scale.set(b.w + 0.85, plinthH, b.d + 0.85);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
     plinthInst.setMatrixAt(i, dummy.matrix);
@@ -173,31 +296,72 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
     dummy.updateMatrix();
     bodyInst.setMatrixAt(i, dummy.matrix);
 
-    const shade = 0.9 + rand() * 0.16;
+    const shade = 0.88 + rand() * 0.18;
     if (b.district === 'upper') {
-      color.setRGB(0.95 * shade, 0.91 * shade, 0.82 * shade);
+      color.setRGB(0.96 * shade, 0.92 * shade, 0.83 * shade);
     } else if (b.district === 'lower') {
       color.setRGB(0.88 * shade, 0.81 * shade, 0.7 * shade);
     } else {
-      color.setRGB(0.91 * shade, 0.85 * shade, 0.75 * shade);
+      color.setRGB(0.92 * shade, 0.86 * shade, 0.76 * shade);
     }
     bodyInst.setColorAt(i, color);
 
-    dummy.position.set(b.x, floorY + b.h + 0.42, b.z);
-    dummy.scale.set(b.w + 0.45, 0.85, b.d + 0.45);
+    // Crisp overhanging limestone cornice stringcourse below roof parapet
+    dummy.position.set(b.x, floorY + b.h - 0.12, b.z);
+    dummy.scale.set(b.w + 0.55, 0.38, b.d + 0.55);
+    dummy.rotation.set(0, b.rot, 0);
+    dummy.updateMatrix();
+    corniceInst.setMatrixAt(i, dummy.matrix);
+
+    // Hollow 4-wall stone parapet rim creating sunken rooftop terraces
+    const parapetH = b.district === 'upper' ? 1.1 : 0.85;
+    dummy.position.set(b.x, floorY + b.h + parapetH / 2, b.z);
+    dummy.scale.set(b.w + 0.2, parapetH, b.d + 0.2);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
     parapetInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(b.x, floorY + b.h * 0.66, b.z);
-    dummy.scale.set(b.w + 0.18, Math.min(1.3, b.h * 0.2), b.d * 0.36);
+    // Multi-bay recessed windows & doorway apertures
+    dummy.position.set(b.x, floorY + b.h / 2, b.z);
+    dummy.scale.set(b.w + 0.08, b.h, b.d + 0.08);
     dummy.rotation.set(0, b.rot, 0);
     dummy.updateMatrix();
-    windowBandInst.setMatrixAt(i, dummy.matrix);
+    fenestrationInst.setMatrixAt(i, dummy.matrix);
+
+    const cosR = Math.cos(b.rot);
+    const sinR = Math.sin(b.rot);
+
+    if (aliyahSet.has(i)) {
+      const aw = b.w * (0.36 + (i % 3) * 0.07);
+      const ad = b.d * (0.36 + (i % 2) * 0.08);
+      const ah = 2.4 + (i % 4) * 0.45;
+      const offX = (i % 2 === 0 ? 1 : -1) * (b.w * 0.22);
+      const offZ = (i % 3 === 0 ? 1 : -1) * (b.d * 0.22);
+      const wx = b.x + offX * cosR + offZ * sinR;
+      const wz = b.z - offX * sinR + offZ * cosR;
+
+      dummy.position.set(wx, floorY + b.h + ah / 2, wz);
+      dummy.scale.set(aw, ah, ad);
+      dummy.rotation.set(0, b.rot, 0);
+      dummy.updateMatrix();
+      aliyahInst.setMatrixAt(aIdx, dummy.matrix);
+      aliyahInst.setColorAt(aIdx, color);
+
+      dummy.position.set(wx, floorY + b.h + ah + 0.28, wz);
+      dummy.scale.set(aw + 0.16, 0.52, ad + 0.16);
+      dummy.rotation.set(0, b.rot, 0);
+      dummy.updateMatrix();
+      aliyahCapInst.setMatrixAt(aIdx, dummy.matrix);
+      aIdx++;
+    }
 
     if (b.hasPergola) {
-      dummy.position.set(b.x, floorY + b.h + 1.55, b.z);
-      dummy.scale.set(b.w * 0.36, 1.8, b.d * 0.36);
+      const offX = (i % 2 === 0 ? -1 : 1) * (b.w * 0.18);
+      const offZ = (i % 3 === 0 ? -1 : 1) * (b.d * 0.18);
+      const px = b.x + offX * cosR + offZ * sinR;
+      const pz = b.z - offX * sinR + offZ * cosR;
+      dummy.position.set(px, floorY + b.h + 1.25, pz);
+      dummy.scale.set(b.w * 0.34, 2.35, b.d * 0.34);
       dummy.rotation.set(0, b.rot, 0);
       dummy.updateMatrix();
       pergolaInst.setMatrixAt(pIdx++, dummy.matrix);
@@ -207,10 +371,46 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   plinthInst.instanceMatrix.needsUpdate = true;
   bodyInst.instanceMatrix.needsUpdate = true;
   if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+  corniceInst.instanceMatrix.needsUpdate = true;
   parapetInst.instanceMatrix.needsUpdate = true;
-  windowBandInst.instanceMatrix.needsUpdate = true;
+  fenestrationInst.instanceMatrix.needsUpdate = true;
   pergolaInst.instanceMatrix.needsUpdate = true;
-  group.add(plinthInst, bodyInst, parapetInst, windowBandInst, pergolaInst);
+  aliyahInst.instanceMatrix.needsUpdate = true;
+  if (aliyahInst.instanceColor) aliyahInst.instanceColor.needsUpdate = true;
+  aliyahCapInst.instanceMatrix.needsUpdate = true;
+  group.add(
+    plinthInst,
+    bodyInst,
+    corniceInst,
+    parapetInst,
+    fenestrationInst,
+    pergolaInst,
+    aliyahInst,
+    aliyahCapInst,
+  );
+
+  // 160 Dry-Stone Judean Agricultural Terrace Walls along Mount of Olives & Kidron slopes
+  const terraceCount = 160;
+  const terraceInst = new THREE.InstancedMesh(unitBox, mats.terraceStone, terraceCount);
+  terraceInst.castShadow = true;
+  terraceInst.receiveShadow = true;
+  terraceInst.name = 'HillsideAgriculturalTerraces';
+  for (let i = 0; i < terraceCount; i++) {
+    const x = 310 + rand() * 580;
+    const z = -460 + rand() * 1040;
+    const y = getTerrainY(x, z);
+    const len = 18 + rand() * 28;
+    const h = 1.6 + rand() * 1.4;
+    // Align roughly north-south along Mount of Olives contour lines
+    const rotY = (rand() - 0.5) * 0.35;
+    dummy.position.set(x, y + h * 0.25, z);
+    dummy.scale.set(1.4, h, len);
+    dummy.rotation.set(0, rotY, 0);
+    dummy.updateMatrix();
+    terraceInst.setMatrixAt(i, dummy.matrix);
+  }
+  terraceInst.instanceMatrix.needsUpdate = true;
+  group.add(terraceInst);
 
   // Organic 4-Lobe Mediterranean Olive Groves
   const olives: Array<[number, number, number]> = [];
@@ -270,8 +470,8 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
       dummy.updateMatrix();
       crownInst.setMatrixAt(lobeIdx, dummy.matrix);
 
-      const gVar = 0.82 + rand() * 0.32;
-      color.setRGB(0.36 * gVar, 0.44 * gVar, 0.27 * gVar);
+      const gVar = 0.84 + rand() * 0.34;
+      color.setRGB(0.39 * gVar, 0.46 * gVar, 0.29 * gVar);
       crownInst.setColorAt(lobeIdx, color);
       lobeIdx++;
     }
@@ -358,7 +558,6 @@ export function buildCityFabricGroup(mats: MuseumMaterialSet): THREE.Group {
   rockInst.instanceMatrix.needsUpdate = true;
   group.add(rockInst);
 
-  // Market stalls, amphorae, animals & animated pilgrims are built by lifeAndProps.ts + LivingWorld.tsx
   void swX;
   void swZ;
   void TEMPLE_MOUNT;
