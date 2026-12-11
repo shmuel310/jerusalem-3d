@@ -1,6 +1,7 @@
 /**
- * Headless Geographical, Architectural, 4K PBR Texture, Zero-Sinking Terrain & Bilingual
- * Content Verification Suite for Second Temple Jerusalem (AD 30-33 + Holyland Model Upgrade).
+ * Headless Geographical, Architectural, 4K PBR Texture, Zero-Sinking Terrain,
+ * Walkable Commentary (John + Acts) & Walk-Path Collision Verification Suite
+ * for Second Temple Jerusalem (AD 30-33 + Holyland Model Upgrade).
  * Run with: npm run verify
  */
 import fs from 'node:fs';
@@ -20,11 +21,19 @@ import {
   SITE_GPS,
 } from '../src/core/geo';
 import { getElevationASL, sampleFootprintStats } from '../src/core/terrain';
+import {
+  buildHarmonizedCurve,
+  getWalkSurfaceY,
+  isInsideInnerCourtWalls,
+  isInsideTempleMount,
+  isLegitimatePlatformThreshold,
+  WALK_EYE_HEIGHT,
+} from '../src/core/walkSurface';
 import { generateCityHouseSpecs } from '../src/builders/cityFabric';
 import bedrockData from '../src/data/bedrock-grid.json';
 import { DISTRICTS, LANDMARKS } from '../src/data/landmarks';
 import { PASSION_STAGES } from '../src/data/routes';
-import { getPublishedWalks, WALKS } from '../src/data/walks';
+import { getPublishedWalks } from '../src/data/walks';
 
 interface Check {
   name: string;
@@ -312,24 +321,31 @@ assertCheck(
   `${cc0Present}/${cc0RequiredFiles.length} v3.0 CC0 assets & license manifest present`,
 );
 
-// 13. Walkable Commentary Acceptance Checks (Gospel of John 4-Stop Walk)
+// 13. Walkable Commentary Multi-Walk Acceptance Checks (Phase 1–3: John 4-Stop + Acts 6-Stop)
 const publishedWalks = getPublishedWalks();
 const johnWalk = publishedWalks.find((w) => w.id === 'john');
+const actsWalk = publishedWalks.find((w) => w.id === 'acts');
 const landmarkIds = new Set(LANDMARKS.map((l) => l.id));
 
 assertCheck(
-  'Walkable Commentary Gospel of John walk has all 4 reviewed stops (no draft content in public build)',
+  'Published walks include Gospel of John (4 stops) & Book of Acts (6 stops), with only reviewed stops published',
   Boolean(johnWalk) &&
     johnWalk!.stops.length === 4 &&
-    WALKS.every((w) => w.stops.every((s) => s.reviewStatus === 'reviewed')),
-  `walks=${publishedWalks.length}, johnStops=${johnWalk?.stops.length ?? 0}`,
+    Boolean(actsWalk) &&
+    actsWalk!.stops.length === 6 &&
+    publishedWalks.every((w) => w.stops.every((s) => s.reviewStatus === 'reviewed')),
+  `publishedWalks=${publishedWalks.length} (john=${johnWalk?.stops.length ?? 0}, acts=${actsWalk?.stops.length ?? 0})`,
 );
 
-const allStopsSourcedAndBilingual =
-  Boolean(johnWalk) &&
-  johnWalk!.stops.every(
-    (s) =>
+let totalPublishedStops = 0;
+let validPublishedStops = 0;
+for (const w of publishedWalks) {
+  for (const s of w.stops) {
+    totalPublishedStops++;
+    const coreOk =
       landmarkIds.has(s.landmarkId) &&
+      s.title.en.length > 0 &&
+      s.title['zh-Hant'].length > 0 &&
       s.verses.length > 0 &&
       s.verses.every((v) => v.en.length > 0 && v['zh-Hant'].length > 0) &&
       s.of.en.length > 0 &&
@@ -337,15 +353,86 @@ const allStopsSourcedAndBilingual =
       s.behind.en.length > 0 &&
       s.behind['zh-Hant'].length > 0 &&
       s.inFront.length >= 1 &&
+      s.inFront.every((q) => q.en.length > 0 && q['zh-Hant'].length > 0) &&
       s.sources.length >= 2 &&
       s.sources.every((src) => src.work.length > 0 && src.pages.length > 0) &&
-      Boolean(s.precision),
-  );
+      Boolean(s.precision);
+    const phase3Ok =
+      (!s.expectationPrompt || (s.expectationPrompt.en.length > 0 && s.expectationPrompt['zh-Hant'].length > 0)) &&
+      (!s.viewpoint ||
+        (s.viewpoint.role.en.length > 0 &&
+          s.viewpoint.role['zh-Hant'].length > 0 &&
+          s.viewpoint.reflection.en.length > 0 &&
+          s.viewpoint.reflection['zh-Hant'].length > 0)) &&
+      (!s.twoClaims ||
+        (s.twoClaims.cityClaim.en.length > 0 &&
+          s.twoClaims.cityClaim['zh-Hant'].length > 0 &&
+          s.twoClaims.textAnswer.en.length > 0 &&
+          s.twoClaims.textAnswer['zh-Hant'].length > 0 &&
+          s.twoClaims.confidence.en.length > 0 &&
+          s.twoClaims.confidence['zh-Hant'].length > 0));
+    if (coreOk && phase3Ok) validPublishedStops++;
+  }
+}
 
 assertCheck(
-  'Every Walkable Commentary stop has valid landmark, bilingual Three Worlds notes, public-domain scripture & academic sources',
-  allStopsSourcedAndBilingual,
-  `verified ${johnWalk?.stops.length ?? 0}/4 stops`,
+  'Every published walk stop has valid landmark, bilingual Three Worlds notes, Phase 3 prompts & verified sources',
+  totalPublishedStops >= 10 && validPublishedStops === totalPublishedStops,
+  `verified ${validPublishedStops}/${totalPublishedStops} stops across ${publishedWalks.length} walks`,
+);
+
+// 14. Walk-Path Ground Harmonization & Building/Wall Collision Audit (all published walks)
+let undergroundViolations = 0;
+let innerCourtViolations = 0;
+let illegalWallCrossings = 0;
+let totalSamplesChecked = 0;
+
+for (const w of publishedWalks) {
+  for (let i = 0; i < w.stops.length; i++) {
+    const st = w.stops[i];
+    // Verify stop eye position is cleanly above its walkable surface and outside inner-court solid walls
+    const stopSurfY = getWalkSurfaceY(st.position[0], st.position[2]);
+    if (st.position[1] < stopSurfY + WALK_EYE_HEIGHT - 0.3) {
+      undergroundViolations++;
+    }
+    if (isInsideInnerCourtWalls(st.position[0], st.position[2], 0)) {
+      innerCourtViolations++;
+    }
+
+    const next = w.stops[i + 1];
+    if (!next) continue;
+    const curve = buildHarmonizedCurve(st.position, st.pathToNext, next.position);
+    const pts = curve.getPoints(80);
+    for (let k = 0; k < pts.length; k++) {
+      totalSamplesChecked++;
+      const p = pts[k];
+      const surfY = getWalkSurfaceY(p.x, p.z);
+      if (p.y < surfY + WALK_EYE_HEIGHT - 0.35) {
+        undergroundViolations++;
+      }
+      if (isInsideInnerCourtWalls(p.x, p.z, 0)) {
+        innerCourtViolations++;
+      }
+      if (k > 0) {
+        const prev = pts[k - 1];
+        const wasIn = isInsideTempleMount(prev.x, prev.z, 0);
+        const nowIn = isInsideTempleMount(p.x, p.z, 0);
+        if (wasIn !== nowIn) {
+          const midX = (prev.x + p.x) / 2;
+          const midZ = (prev.z + p.z) / 2;
+          if (!isLegitimatePlatformThreshold(midX, midZ)) {
+            illegalWallCrossings++;
+          }
+        }
+      }
+    }
+  }
+}
+
+assertCheck(
+  'All walk routes harmonized with terrain/platform elevation and clear of solid walls & inner sanctuary',
+  undergroundViolations === 0 && innerCourtViolations === 0 && illegalWallCrossings === 0,
+  `samples=${totalSamplesChecked}, underground=${undergroundViolations}, innerCourt=${innerCourtViolations}, wallCrossings=${illegalWallCrossings}`,
 );
 
 let failed = 0;
@@ -359,4 +446,4 @@ if (failed > 0) {
   console.error(`\nVerification failed: ${failed} of ${checks.length} checks failed.`);
   process.exit(1);
 }
-console.log(`\nAll ${checks.length} geographical, 4K PBR, zero-sinking & bilingual checks passed.`);
+console.log(`\nAll ${checks.length} geographical, 4K PBR, zero-sinking, walk-collision & bilingual checks passed.`);

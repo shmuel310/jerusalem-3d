@@ -5,6 +5,7 @@ export type Language = 'en' | 'zh-Hant';
 export type EraFilter = 'all' | 'holyland' | 'early' | 'ministry' | 'passion' | 'lastday';
 export type AppMode = 'orbit' | 'walk';
 export type WalkLens = 'passage' | 'of' | 'behind' | 'inFront';
+export type DisplayQuality = 'high' | 'light';
 
 export type CameraPresetId =
   | 'overview'
@@ -39,6 +40,8 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraTarget> = {
 interface AppState {
   lang: Language;
   mode: AppMode;
+  quality: DisplayQuality;
+  soundEnabled: boolean;
   era: EraFilter;
   activeStage: number; // 0..6 for the 7-stage Last Day route
   isPlaying: boolean;
@@ -64,6 +67,10 @@ interface AppState {
   savedOrbitCamera: CameraTarget | null;
 
   setLang: (lang: Language) => void;
+  setQuality: (quality: DisplayQuality) => void;
+  toggleQuality: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  toggleSound: () => void;
   setEra: (era: EraFilter) => void;
   setActiveStage: (stage: number, syncHour?: number, camera?: CameraTarget) => void;
   setIsPlaying: (playing: boolean) => void;
@@ -97,6 +104,8 @@ const defaultWalkId = getPublishedWalks()[0]?.id ?? 'john';
 export const useAppStore = create<AppState>((set, get) => ({
   lang: 'en',
   mode: 'orbit',
+  quality: 'high',
+  soundEnabled: false, // Off by default; user must opt in
   era: 'lastday',
   activeStage: 0,
   isPlaying: false,
@@ -121,6 +130,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   savedOrbitCamera: null,
 
   setLang: (lang) => set({ lang }),
+  setQuality: (quality) => set({ quality }),
+  toggleQuality: () => set((s) => ({ quality: s.quality === 'high' ? 'light' : 'high' })),
+  setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
   setEra: (era) => set({ era }),
   setActiveStage: (activeStage, syncHour, camera) =>
     set((s) => ({
@@ -148,13 +161,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearCameraRequest: () => set({ cameraRequest: null }),
 
   enterWalk: (walkId, stopIndex, lens) => {
-    const resolvedWalk = findWalkById(walkId ?? get().activeWalkId) ?? getPublishedWalks()[0];
+    const prevWalkId = get().activeWalkId;
+    const resolvedWalk = findWalkById(walkId ?? prevWalkId) ?? getPublishedWalks()[0];
     if (!resolvedWalk) return;
     const maxIdx = Math.max(0, resolvedWalk.stops.length - 1);
+    const defaultIdx = resolvedWalk.id !== prevWalkId ? 0 : get().activeStopIndex;
     const clampedIdx =
-      stopIndex !== undefined ? Math.max(0, Math.min(maxIdx, stopIndex)) : get().activeStopIndex;
+      stopIndex !== undefined
+        ? Math.max(0, Math.min(maxIdx, stopIndex))
+        : Math.max(0, Math.min(maxIdx, defaultIdx));
     const targetStop = resolvedWalk.stops[clampedIdx];
-    set({
+    set((s) => ({
       mode: 'walk',
       isPlaying: false,
       activeWalkId: resolvedWalk.id,
@@ -162,8 +179,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       walkLens: lens ?? 'passage',
       isWalking: false,
       walkProgress: 0,
+      hour: targetStop?.lighting?.hour ?? s.hour,
       selectedLandmarkId: targetStop?.landmarkId ?? null,
-    });
+    }));
   },
 
   exitWalk: () => {
@@ -180,13 +198,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     const walk = findWalkById(get().activeWalkId);
     if (!walk) return;
     const clamped = Math.max(0, Math.min(walk.stops.length - 1, stopIndex));
-    set({
+    const targetStop = walk.stops[clamped];
+    set((s) => ({
       activeStopIndex: clamped,
       walkLens: 'passage',
       isWalking: false,
       walkProgress: 0,
-      selectedLandmarkId: walk.stops[clamped]?.landmarkId ?? null,
-    });
+      hour: targetStop?.lighting?.hour ?? s.hour,
+      selectedLandmarkId: targetStop?.landmarkId ?? null,
+    }));
   },
 
   setWalkLens: (walkLens) => set({ walkLens }),
@@ -200,13 +220,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!walk) return;
     if (activeStopIndex < walk.stops.length - 1) {
       const nextIdx = activeStopIndex + 1;
-      set({
+      const targetStop = walk.stops[nextIdx];
+      set((s) => ({
         activeStopIndex: nextIdx,
         walkLens: 'passage',
         isWalking: false,
         walkProgress: 0,
-        selectedLandmarkId: walk.stops[nextIdx]?.landmarkId ?? null,
-      });
+        hour: targetStop?.lighting?.hour ?? s.hour,
+        selectedLandmarkId: targetStop?.landmarkId ?? null,
+      }));
     }
   },
 

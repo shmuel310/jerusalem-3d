@@ -5,6 +5,7 @@ import {
   Compass,
   Eye,
   Footprints,
+  Gauge,
   Grid,
   Languages,
   Layers,
@@ -13,7 +14,10 @@ import {
   Scissors,
   Share2,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { findWalkById, getPublishedWalks } from '../data/walks';
 import { CameraPresetId, EraFilter, useAppStore } from '../store/useAppStore';
 
 const ERAS: Array<{ id: EraFilter; en: string; zh: string }> = [
@@ -43,6 +47,10 @@ export const TopBar: React.FC = () => {
     lang,
     setLang,
     mode,
+    quality,
+    toggleQuality,
+    soundEnabled,
+    toggleSound,
     walkLens,
     activeWalkId,
     activeStopIndex,
@@ -74,6 +82,8 @@ export const TopBar: React.FC = () => {
   const isZh = lang === 'zh-Hant';
   const isWalk = mode === 'walk';
   const fadeForContemplation = isWalk && walkLens === 'inFront';
+  const activeWalk = findWalkById(activeWalkId);
+  const publishedWalks = getPublishedWalks();
 
   const copyShareUrl = () => {
     const url = new URL(window.location.href);
@@ -101,7 +111,7 @@ export const TopBar: React.FC = () => {
     >
       {/* Title, Walkable Commentary Toggle & Era Tabs */}
       <div
-        className={`flex flex-wrap items-center gap-2 rounded-xl border border-limestone-300/20 bg-limestone-900/85 px-3 py-2 shadow-xl backdrop-blur-md ${
+        className={`flex flex-wrap items-center gap-2 rounded-xl border border-limestone-300/25 bg-[#17130e]/92 px-3 py-2 shadow-xl backdrop-blur-md ${
           fadeForContemplation ? 'pointer-events-none' : 'pointer-events-auto'
         }`}
       >
@@ -115,11 +125,9 @@ export const TopBar: React.FC = () => {
                 ? '耶路撒冷 · 主後 30–33 年'
                 : 'Jerusalem · AD 30–33'}
           </h1>
-          <p className="text-[11px] text-limestone-200/80">
-            {isWalk
-              ? isZh
-                ? '步行註釋 · 約翰福音四站'
-                : 'Walkable Commentary · Gospel of John'
+          <p className="text-[11px] text-limestone-200/90">
+            {isWalk && activeWalk
+              ? activeWalk.title[lang]
               : isZh
                 ? '第二聖殿時期三維建築模型'
                 : 'Second Temple Architectural Model'}
@@ -129,16 +137,44 @@ export const TopBar: React.FC = () => {
         {/* Walk Mode Primary Entry / Exit Toggle */}
         <button
           type="button"
-          onClick={() => (isWalk ? exitWalk() : enterWalk('john'))}
+          onClick={() => (isWalk ? exitWalk() : enterWalk(activeWalkId))}
           className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
             isWalk
-              ? 'border-gold-400 bg-gold-400 text-limestone-900 shadow'
+              ? 'border-gold-400 bg-gold-400 text-limestone-950 shadow'
               : 'border-gold-400/50 bg-gold-400/15 text-gold-300 hover:bg-gold-400/25'
           }`}
         >
           <Footprints className="h-3.5 w-3.5" />
           <span>{isWalk ? (isZh ? '步行中（返回鳥瞰）' : 'Walk (Exit)') : isZh ? '步行註釋' : 'Walk'}</span>
         </button>
+
+        {/* Walk Picker when in Walk Mode */}
+        {isWalk && publishedWalks.length > 1 && (
+          <div className="flex flex-wrap gap-1">
+            {publishedWalks.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => enterWalk(w.id, 0)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                  activeWalkId === w.id
+                    ? 'bg-gold-400/25 text-gold-300 ring-1 ring-gold-400/50'
+                    : 'text-limestone-200 hover:bg-limestone-800'
+                }`}
+              >
+                {w.id === 'john'
+                  ? isZh
+                    ? '約翰福音（4 站）'
+                    : 'Gospel of John (4)'
+                  : w.id === 'acts'
+                    ? isZh
+                      ? '使徒行傳（6 站）'
+                      : 'Book of Acts (6)'
+                    : w.title[lang]}
+              </button>
+            ))}
+          </div>
+        )}
 
         {!isWalk && (
           <div className="flex flex-wrap gap-1">
@@ -149,8 +185,8 @@ export const TopBar: React.FC = () => {
                 onClick={() => setEra(item.id)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                   era === item.id
-                    ? 'bg-gold-400 text-limestone-900 shadow'
-                    : 'text-limestone-100/85 hover:bg-limestone-700/50'
+                    ? 'bg-gold-400 text-limestone-950 shadow'
+                    : 'text-limestone-100/90 hover:bg-limestone-800'
                 }`}
               >
                 {isZh ? item.zh : item.en}
@@ -160,9 +196,9 @@ export const TopBar: React.FC = () => {
         )}
       </div>
 
-      {/* Camera Presets, Inspection Toggles, Sun Slider, Share & Bilingual Switch */}
+      {/* Camera Presets, Inspection Toggles, Quality, Sun Slider, Sound, Share & Bilingual Switch */}
       <div
-        className={`flex flex-wrap items-center gap-1.5 rounded-xl border border-limestone-300/20 bg-limestone-900/85 px-2.5 py-2 shadow-xl backdrop-blur-md ${
+        className={`flex flex-wrap items-center gap-1.5 rounded-xl border border-limestone-300/25 bg-[#17130e]/92 px-2.5 py-2 shadow-xl backdrop-blur-md ${
           fadeForContemplation ? 'pointer-events-none' : 'pointer-events-auto'
         }`}
       >
@@ -174,7 +210,7 @@ export const TopBar: React.FC = () => {
                 aria-label="Camera preset"
                 onChange={(e) => flyToPreset(e.target.value as CameraPresetId)}
                 defaultValue="overview"
-                className="rounded bg-limestone-900/90 px-1.5 py-1 text-xs text-limestone-100 outline-none ring-1 ring-limestone-300/20 focus:ring-gold-400"
+                className="rounded bg-limestone-900 px-1.5 py-1 text-xs text-limestone-100 outline-none ring-1 ring-limestone-300/25 focus:ring-gold-400"
               >
                 {PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -189,7 +225,7 @@ export const TopBar: React.FC = () => {
               onClick={toggleCutaway}
               title={isZh ? '聖殿主殿剖面 (X)' : 'Sanctuary Cutaway (X)'}
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                showCutaway ? 'bg-gold-400 text-limestone-900' : 'text-limestone-100 hover:bg-limestone-700/50'
+                showCutaway ? 'bg-gold-400 text-limestone-950' : 'text-limestone-100 hover:bg-limestone-800'
               }`}
             >
               <Scissors className="h-3.5 w-3.5" />
@@ -201,7 +237,7 @@ export const TopBar: React.FC = () => {
               onClick={toggleRoofs}
               title={isZh ? '顯示/隱藏屋頂 (R)' : 'Toggle Roofs (R)'}
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                !showRoofs ? 'bg-gold-400 text-limestone-900' : 'text-limestone-100 hover:bg-limestone-700/50'
+                !showRoofs ? 'bg-gold-400 text-limestone-950' : 'text-limestone-100 hover:bg-limestone-800'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -213,7 +249,7 @@ export const TopBar: React.FC = () => {
               onClick={toggleSquare500}
               title={isZh ? '500 肘聖殿方陣 (Q)' : '500-Cubit Sacred Square (Q)'}
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                showSquare500 ? 'bg-gold-400 text-limestone-900' : 'text-limestone-100 hover:bg-limestone-700/50'
+                showSquare500 ? 'bg-gold-400 text-limestone-950' : 'text-limestone-100 hover:bg-limestone-800'
               }`}
             >
               <Grid className="h-3.5 w-3.5" />
@@ -229,7 +265,7 @@ export const TopBar: React.FC = () => {
                   : 'AD 66 Holyland Model Third Wall & Tower of Psephinus (H)'
               }
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                showHolyland66 ? 'bg-amber-400 text-limestone-900' : 'text-limestone-100 hover:bg-limestone-700/50'
+                showHolyland66 ? 'bg-amber-400 text-limestone-950' : 'text-limestone-100 hover:bg-limestone-800'
               }`}
             >
               <Castle className="h-3.5 w-3.5" />
@@ -241,7 +277,7 @@ export const TopBar: React.FC = () => {
               onClick={toggleModernOverlay}
               title={isZh ? '現代舊城牆輪廓 (M)' : 'Modern Old City Overlay (M)'}
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                showModernOverlay ? 'bg-sky-400 text-limestone-900' : 'text-limestone-100 hover:bg-limestone-700/50'
+                showModernOverlay ? 'bg-sky-400 text-limestone-950' : 'text-limestone-100 hover:bg-limestone-800'
               }`}
             >
               <Map className="h-3.5 w-3.5" />
@@ -253,7 +289,7 @@ export const TopBar: React.FC = () => {
               onClick={toggleDistricts}
               title={isZh ? '顯示/隱藏五大城區標籤 (D)' : 'Toggle District Labels (D)'}
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                showDistricts ? 'text-gold-400 hover:bg-limestone-700/50' : 'bg-limestone-700/70 text-limestone-300'
+                showDistricts ? 'text-gold-400 hover:bg-limestone-800' : 'bg-limestone-800 text-limestone-300'
               }`}
             >
               <MapPin className="h-3.5 w-3.5" />
@@ -265,12 +301,66 @@ export const TopBar: React.FC = () => {
               onClick={toggleLabels}
               title={isZh ? '顯示/隱藏地標標籤 (L)' : 'Toggle Labels (L)'}
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition ${
-                showLabels ? 'text-limestone-100 hover:bg-limestone-700/50' : 'bg-limestone-700/70 text-limestone-300'
+                showLabels ? 'text-limestone-100 hover:bg-limestone-800' : 'bg-limestone-800 text-limestone-300'
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
             </button>
           </>
+        )}
+
+        {/* Phase 4 High / Light Display Quality Toggle */}
+        <button
+          type="button"
+          onClick={toggleQuality}
+          title={
+            quality === 'high'
+              ? isZh
+                ? '目前為高畫質（點擊切換輕量模式以提升手機／筆電流暢度）'
+                : 'High display quality (click for Light mode on phones / laptops)'
+              : isZh
+                ? '目前為輕量模式（點擊切換回高畫質）'
+                : 'Light display quality (click for High quality)'
+          }
+          className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${
+            quality === 'light'
+              ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
+              : 'border-limestone-300/25 bg-limestone-900 text-limestone-100 hover:border-gold-400/50'
+          }`}
+        >
+          <Gauge className="h-3.5 w-3.5" />
+          <span>
+            {quality === 'high'
+              ? isZh
+                ? '高畫質'
+                : 'High'
+              : isZh
+                ? '輕量'
+                : 'Light'}
+          </span>
+        </button>
+
+        {isWalk && (
+          <button
+            type="button"
+            onClick={toggleSound}
+            title={
+              soundEnabled
+                ? isZh
+                  ? '關閉環境音效'
+                  : 'Mute ambient sound'
+                : isZh
+                  ? '開啟環境音效（預設關閉）'
+                  : 'Enable ambient sound (off by default)'
+            }
+            className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${
+              soundEnabled
+                ? 'border-gold-400/50 bg-gold-400/20 text-gold-300'
+                : 'border-limestone-300/25 bg-limestone-900 text-limestone-200 hover:border-gold-400/50'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+          </button>
         )}
 
         <div className="flex items-center gap-1.5 border-l border-limestone-300/20 pl-2">
@@ -295,7 +385,7 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={copyShareUrl}
           title={isZh ? '複製分享連結' : 'Copy Share Link'}
-          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-limestone-200 hover:bg-limestone-700/50"
+          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-limestone-200 hover:bg-limestone-800"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
         </button>
@@ -303,7 +393,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => setLang(isZh ? 'en' : 'zh-Hant')}
-          className="ml-0.5 flex items-center gap-1 rounded-lg border border-gold-400/50 bg-gold-400/15 px-2.5 py-1 text-xs font-semibold text-gold-400 hover:bg-gold-400/25"
+          className="ml-0.5 flex items-center gap-1 rounded-lg border border-gold-400/50 bg-gold-400/15 px-2.5 py-1 text-xs font-semibold text-gold-300 hover:bg-gold-400/25"
         >
           <Languages className="h-3.5 w-3.5" />
           <span>{isZh ? 'EN' : '繁中'}</span>

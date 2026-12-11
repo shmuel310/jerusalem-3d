@@ -280,7 +280,7 @@ function DistrictLabels() {
                 })
               }
               title={dist.subtitle[lang]}
-              className="pointer-events-auto whitespace-nowrap rounded-md border border-gold-400/30 bg-limestone-900/55 px-2.5 py-0.5 font-serif text-[11px] font-semibold tracking-[0.14em] text-gold-400/95 shadow backdrop-blur-sm transition hover:border-gold-400/80 hover:bg-limestone-900/80"
+              className="pointer-events-auto whitespace-nowrap rounded-md border border-gold-400/30 bg-limestone-900/75 px-2.5 py-0.5 font-serif text-[11px] font-semibold tracking-[0.14em] text-gold-400/95 shadow backdrop-blur-sm transition hover:border-gold-400/80 hover:bg-limestone-900/90"
             >
               {dist.name[lang]}
             </button>
@@ -333,7 +333,7 @@ function LandmarkPins() {
               className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium shadow-lg backdrop-blur-md transition ${
                 isSelected
                   ? 'scale-105 border-gold-400 bg-limestone-900/95 text-gold-400'
-                  : 'border-limestone-300/40 bg-limestone-900/75 text-limestone-50 hover:border-gold-400/80'
+                  : 'border-limestone-300/40 bg-limestone-900/80 text-limestone-50 hover:border-gold-400/80'
               }`}
             >
               <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
@@ -414,6 +414,20 @@ function CameraController() {
   );
 }
 
+/** Sync WebGL renderer tone mapping cleanly between High (EffectComposer ACES) and Light (native ACES). */
+function QualityRendererSync() {
+  const quality = useAppStore((s) => s.quality);
+  const { gl } = useThree();
+
+  useEffect(() => {
+    gl.toneMapping =
+      quality === 'high' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = quality === 'high' ? 1.0 : 1.02;
+  }, [gl, quality]);
+
+  return null;
+}
+
 function FallbackIblEnvironment({ isNight, isGolden }: { isNight: boolean; isGolden: boolean }) {
   return (
     <Environment resolution={256} frames={1}>
@@ -437,16 +451,18 @@ function FallbackIblEnvironment({ isNight, isGolden }: { isNight: boolean; isGol
 }
 
 /**
- * Phase 1 Realistic HDRI Sky & Sun Lighting + 4K Soft Shadows.
+ * Realistic HDRI Sky & Sun Lighting + Adaptive Shadow Maps (4K in High, 1K in Light).
  * Uses Poly Haven CC0 `kloppenheim_06_puresky_1k.hdr` for physically-based sky & reflections.
  */
 function DynamicSolarLighting() {
   const hour = useAppStore((s) => s.hour);
+  const quality = useAppStore((s) => s.quality);
   const sunPos = useMemo(() => getJerusalemSunPosition(hour, 950), [hour]);
   const hdriUrl = useMemo(() => getHdriUrl(), []);
 
   const isNight = hour < 5.6 || hour > 18.8;
   const isGolden = (hour >= 5.6 && hour <= 8.0) || (hour >= 15.5 && hour <= 18.8);
+  const shadowMapSize = quality === 'high' ? 4096 : 1024;
 
   const sunColor = isNight ? '#7fa2db' : isGolden ? '#ffbe78' : '#fff5e4';
   const sunIntensity = isNight ? 0.45 : isGolden ? 2.65 : 2.95;
@@ -469,12 +485,13 @@ function DynamicSolarLighting() {
       <hemisphereLight args={[isGolden ? '#e6cfb3' : '#c8dff5', '#735c40', hemiIntensity]} />
 
       <directionalLight
+        key={`sun-${shadowMapSize}`}
         position={[sunPos[0], Math.max(165, sunPos[1]), sunPos[2]]}
         intensity={sunIntensity}
         color={sunColor}
         castShadow
-        shadow-mapSize-width={4096}
-        shadow-mapSize-height={4096}
+        shadow-mapSize-width={shadowMapSize}
+        shadow-mapSize-height={shadowMapSize}
         shadow-camera-left={-1050}
         shadow-camera-right={1050}
         shadow-camera-top={1050}
@@ -483,7 +500,7 @@ function DynamicSolarLighting() {
         shadow-camera-far={2600}
         shadow-bias={-0.00025}
         shadow-normalBias={0.32}
-        shadow-radius={2.4}
+        shadow-radius={quality === 'high' ? 2.4 : 1.4}
       />
 
       <directionalLight
@@ -496,19 +513,22 @@ function DynamicSolarLighting() {
 }
 
 export const JerusalemScene: React.FC = () => {
+  const quality = useAppStore((s) => s.quality);
+
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, 2]}
+      dpr={quality === 'high' ? [1, 2] : [1, 1]}
       gl={{
-        antialias: false, // Handled cleanly by EffectComposer MSAA (multisampling=4)
+        antialias: true,
         powerPreference: 'high-performance',
         localClippingEnabled: true,
-        toneMapping: THREE.NoToneMapping, // ACES Filmic applied inside EffectComposer
+        toneMapping: THREE.NoToneMapping,
       }}
       camera={{ position: [740, 480, 760], fov: 44, near: 0.5, far: 6200 }}
       className="h-full w-full"
     >
+      <QualityRendererSync />
       <DynamicSolarLighting />
       <ArchitecturalModel />
       <ScholarlyOverlays />

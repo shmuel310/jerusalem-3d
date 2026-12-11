@@ -9,6 +9,7 @@ import {
 } from '../core/constants';
 import { MuseumMaterialSet } from '../core/materials';
 import { getTerrainY } from '../core/terrain';
+import { useAppStore } from '../store/useAppStore';
 
 function seededRand(seed: number): () => number {
   let s = seed % 2147483647;
@@ -50,12 +51,16 @@ interface PilgrimAgent {
   robeColor: [number, number, number];
 }
 
+const LIGHT_MODE_CROWD_CAP = 90;
+
 /**
  * Animated 1st-century pilgrims, priests, and townsfolk in period dress
  * walking along the Southern Steps, Temple Esplanade, Western Wall Street,
  * and Pilgrim Street with natural gait bobbing and heading orientation.
+ * Scales smoothly from 310 (High) to 90 (Light) without rebuilding GPU buffers.
  */
 export const LivingWorld: React.FC<{ materials: MuseumMaterialSet }> = ({ materials }) => {
+  const quality = useAppStore((s) => s.quality);
   const robeRef = useRef<THREE.InstancedMesh | null>(null);
   const headRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -193,11 +198,16 @@ export const LivingWorld: React.FC<{ materials: MuseumMaterialSet }> = ({ materi
       initializedColors.current = true;
     }
 
+    const activeCount =
+      quality === 'light' ? Math.min(LIGHT_MODE_CROWD_CAP, agents.length) : agents.length;
+    robeMesh.count = activeCount;
+    headMesh.count = activeCount;
+
     const t = clock.getElapsedTime();
     const swZ = PLAT_LOCAL.SW[1] + PLAT_ORIGIN_OFFSET_Z;
     const southStairTopY = TEMPLE_MOUNT.esplanadeY - 6.5;
 
-    for (let i = 0; i < agents.length; i++) {
+    for (let i = 0; i < activeCount; i++) {
       const a = agents[i];
       let x = a.x0;
       let z = a.z0;

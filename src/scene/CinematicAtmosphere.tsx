@@ -27,8 +27,10 @@ class PostFXErrorBoundary extends Component<
  * Upgraded Layered Volumetric Sacrificial Smoke Plume + Rising Embers
  * drifting gently in the Jerusalem breeze from the Altar of Burnt Sacrifice.
  */
-function AltarIncenseSmoke() {
-  const count = 64;
+function AltarIncenseSmoke({ lightMode }: { lightMode: boolean }) {
+  const maxCount = 64;
+  const activeCount = lightMode ? 24 : maxCount;
+  const activeEmbers = lightMode ? 8 : 18;
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
   const emberRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -43,9 +45,9 @@ function AltarIncenseSmoke() {
       size: number;
       wobble: number;
     }> = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < maxCount; i++) {
       arr.push({
-        phase: i / count,
+        phase: i / maxCount,
         speed: 0.042 + (i % 7) * 0.0045,
         driftX: 18 + (i % 7) * 2.5,
         driftZ: -11 + (i % 6) * 2.6,
@@ -63,7 +65,8 @@ function AltarIncenseSmoke() {
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (meshRef.current) {
-      for (let i = 0; i < count; i++) {
+      meshRef.current.count = activeCount;
+      for (let i = 0; i < activeCount; i++) {
         const s = seeds[i];
         const life = (t * s.speed + s.phase) % 1;
         const y = baseY + life * 54;
@@ -90,8 +93,9 @@ function AltarIncenseSmoke() {
     }
 
     if (emberRef.current) {
-      for (let i = 0; i < 18; i++) {
-        const life = (t * 0.18 + i / 18) % 1;
+      emberRef.current.count = activeEmbers;
+      for (let i = 0; i < activeEmbers; i++) {
+        const life = (t * 0.18 + i / activeEmbers) % 1;
         const y = baseY - 0.3 + life * 12.5;
         const x = baseX + Math.sin(t * 2.2 + i * 1.9) * (1.8 + life * 2.2);
         const z = baseZ + Math.cos(t * 1.8 + i * 2.3) * (1.8 + life * 2.2);
@@ -108,7 +112,7 @@ function AltarIncenseSmoke() {
 
   return (
     <group name="AltarSmokeAndEmbers">
-      <instancedMesh ref={meshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+      <instancedMesh ref={meshRef} args={[undefined, undefined, maxCount]} frustumCulled={false}>
         <sphereGeometry args={[1, 10, 8]} />
         <meshStandardMaterial
           color="#ebe2d5"
@@ -134,13 +138,14 @@ function AltarIncenseSmoke() {
 /**
  * Animated Soaring Doves / Birds circling peacefully over the Temple Mount & Kidron Valley.
  */
-function SoaringBirds() {
-  const count = 34;
+function SoaringBirds({ lightMode }: { lightMode: boolean }) {
+  const maxCount = 34;
+  const activeCount = lightMode ? 12 : maxCount;
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const specs = useMemo(() => {
     const arr: Array<{ cx: number; cz: number; rx: number; rz: number; y: number; speed: number; offset: number }> = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < maxCount; i++) {
       arr.push({
         cx: i < 20 ? 30 + (i % 5) * 28 : 260 + (i % 4) * 35,
         cz: i < 20 ? -40 + (i % 7) * 32 : -80 + (i % 6) * 45,
@@ -148,7 +153,7 @@ function SoaringBirds() {
         rz: 38 + (i % 4) * 16,
         y: 62 + (i % 6) * 12,
         speed: 0.14 + (i % 5) * 0.025,
-        offset: (i / count) * Math.PI * 2,
+        offset: (i / maxCount) * Math.PI * 2,
       });
     }
     return arr;
@@ -156,8 +161,9 @@ function SoaringBirds() {
 
   useFrame(({ clock }) => {
     if (!meshRef.current) return;
+    meshRef.current.count = activeCount;
     const t = clock.getElapsedTime();
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < activeCount; i++) {
       const b = specs[i];
       const ang = t * b.speed + b.offset;
       const x = b.cx + Math.cos(ang) * b.rx;
@@ -175,7 +181,7 @@ function SoaringBirds() {
   });
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, maxCount]} frustumCulled={false}>
       <boxGeometry args={[1, 1, 1]} />
       <meshStandardMaterial color="#f5f1e8" roughness={0.85} />
     </instancedMesh>
@@ -236,11 +242,14 @@ function DuskNightTorches({ hour }: { hour: number }) {
 }
 
 /**
- * v3.0 Realistic Atmospheric Haze, Altar Smoke, Live Birds, Dusk Torches,
- * and Filmic Post-Processing (N8AO + Subtle HDR Bloom + Vignette + ACES Filmic).
+ * Realistic Atmospheric Haze, Altar Smoke, Live Birds, Dusk Torches,
+ * and Filmic Post-Processing (N8AO + Subtle HDR Bloom + Vignette + ACES Filmic in High mode;
+ * skipped in Light mode for responsive performance on phones and older laptops).
  */
 export const CinematicAtmosphere: React.FC = () => {
   const hour = useAppStore((s) => s.hour);
+  const quality = useAppStore((s) => s.quality);
+  const lightMode = quality === 'light';
   const isNight = hour < 5.6 || hour > 18.8;
   const isGolden = (hour >= 5.6 && hour <= 8.0) || (hour >= 15.5 && hour <= 18.8);
 
@@ -254,33 +263,43 @@ export const CinematicAtmosphere: React.FC = () => {
       {isNight && (
         <>
           <color attach="background" args={['#0a101d']} />
-          <Stars radius={1800} depth={120} count={2800} factor={4} saturation={0.2} fade speed={0.4} />
+          <Stars
+            radius={1800}
+            depth={120}
+            count={lightMode ? 900 : 2800}
+            factor={4}
+            saturation={0.2}
+            fade
+            speed={0.4}
+          />
         </>
       )}
 
-      <AltarIncenseSmoke />
-      <SoaringBirds />
+      <AltarIncenseSmoke lightMode={lightMode} />
+      <SoaringBirds lightMode={lightMode} />
       <DuskNightTorches hour={hour} />
 
-      <PostFXErrorBoundary>
-        <EffectComposer multisampling={4}>
-          <N8AO
-            halfRes
-            aoRadius={7.5}
-            distanceFalloff={1.15}
-            intensity={2.0}
-            color="#1c150e"
-          />
-          <Bloom
-            mipmapBlur
-            luminanceThreshold={1.08}
-            luminanceSmoothing={0.25}
-            intensity={0.34}
-          />
-          <Vignette eskil={false} offset={0.26} darkness={0.28} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        </EffectComposer>
-      </PostFXErrorBoundary>
+      {!lightMode && (
+        <PostFXErrorBoundary>
+          <EffectComposer multisampling={4}>
+            <N8AO
+              halfRes
+              aoRadius={7.5}
+              distanceFalloff={1.15}
+              intensity={2.0}
+              color="#1c150e"
+            />
+            <Bloom
+              mipmapBlur
+              luminanceThreshold={1.08}
+              luminanceSmoothing={0.25}
+              intensity={0.34}
+            />
+            <Vignette eskil={false} offset={0.26} darkness={0.28} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          </EffectComposer>
+        </PostFXErrorBoundary>
+      )}
     </>
   );
 };
