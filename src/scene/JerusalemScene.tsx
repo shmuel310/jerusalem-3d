@@ -20,6 +20,7 @@ import { buildCityFabricGroup } from '../builders/cityFabric';
 import { buildLifeAndPropsGroup } from '../builders/lifeAndProps';
 import { CinematicAtmosphere } from './CinematicAtmosphere';
 import { LivingWorld } from './LivingWorld';
+import { WalkController } from './WalkController';
 import { DISTRICTS, LANDMARKS, LandmarkCategory } from '../data/landmarks';
 import { PASSION_STAGES, VIA_DOLOROSA_TRADITIONAL } from '../data/routes';
 import { useAppStore } from '../store/useAppStore';
@@ -198,6 +199,7 @@ function ScholarlyOverlays() {
 }
 
 function PassionRouteRibbon() {
+  const mode = useAppStore((s) => s.mode);
   const era = useAppStore((s) => s.era);
   const activeStage = useAppStore((s) => s.activeStage);
   const showViaDolorosa = useAppStore((s) => s.showViaDolorosa);
@@ -226,7 +228,7 @@ function PassionRouteRibbon() {
     [],
   );
 
-  if (era !== 'lastday' && era !== 'all') return null;
+  if (mode === 'walk' || (era !== 'lastday' && era !== 'all')) return null;
 
   return (
     <group>
@@ -254,12 +256,13 @@ function PassionRouteRibbon() {
 }
 
 function DistrictLabels() {
+  const mode = useAppStore((s) => s.mode);
   const lang = useAppStore((s) => s.lang);
   const showLabels = useAppStore((s) => s.showLabels);
   const showDistricts = useAppStore((s) => s.showDistricts);
   const selectLandmark = useAppStore((s) => s.selectLandmark);
 
-  if (!showLabels || !showDistricts) return null;
+  if (mode === 'walk' || !showLabels || !showDistricts) return null;
 
   return (
     <group>
@@ -289,6 +292,8 @@ function DistrictLabels() {
 }
 
 function LandmarkPins() {
+  const mode = useAppStore((s) => s.mode);
+  const walkLens = useAppStore((s) => s.walkLens);
   const era = useAppStore((s) => s.era);
   const lang = useAppStore((s) => s.lang);
   const showLabels = useAppStore((s) => s.showLabels);
@@ -305,7 +310,8 @@ function LandmarkPins() {
     [era, showHolyland66],
   );
 
-  if (!showLabels) return null;
+  // Fade out pins completely in walk mode (especially "In front of the text") so eye-level view stays clear
+  if (mode === 'walk' || (mode === 'orbit' && !showLabels) || walkLens === 'inFront') return null;
 
   return (
     <group>
@@ -343,20 +349,41 @@ function LandmarkPins() {
 function CameraController() {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera } = useThree();
+  const mode = useAppStore((s) => s.mode);
   const cameraRequest = useAppStore((s) => s.cameraRequest);
   const clearCameraRequest = useAppStore((s) => s.clearCameraRequest);
+  const saveOrbitCamera = useAppStore((s) => s.saveOrbitCamera);
   const desiredPos = useRef<THREE.Vector3 | null>(null);
   const desiredTarget = useRef<THREE.Vector3 | null>(null);
+  const prevModeRef = useRef(mode);
+
+  // Save current aerial orbit camera when entering walk mode so returning is seamless
+  useEffect(() => {
+    if (prevModeRef.current === 'orbit' && mode === 'walk' && controlsRef.current) {
+      saveOrbitCamera({
+        position: [camera.position.x, camera.position.y, camera.position.z],
+        target: [
+          controlsRef.current.target.x,
+          controlsRef.current.target.y,
+          controlsRef.current.target.z,
+        ],
+      });
+      desiredPos.current = null;
+      desiredTarget.current = null;
+    }
+    prevModeRef.current = mode;
+  }, [mode, camera, saveOrbitCamera]);
 
   useEffect(() => {
-    if (cameraRequest) {
+    if (mode === 'orbit' && cameraRequest) {
       desiredPos.current = new THREE.Vector3(...cameraRequest.position);
       desiredTarget.current = new THREE.Vector3(...cameraRequest.target);
       clearCameraRequest();
     }
-  }, [cameraRequest, clearCameraRequest]);
+  }, [mode, cameraRequest, clearCameraRequest]);
 
   useFrame((_, delta) => {
+    if (mode !== 'orbit') return;
     if (!desiredPos.current || !desiredTarget.current || !controlsRef.current) return;
     const alpha = Math.min(1, delta * 3.5);
     camera.position.lerp(desiredPos.current, alpha);
@@ -376,6 +403,7 @@ function CameraController() {
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={mode === 'orbit'}
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={Math.PI / 2 - 0.02}
@@ -489,6 +517,7 @@ export const JerusalemScene: React.FC = () => {
       <LandmarkPins />
       <CinematicAtmosphere />
       <CameraController />
+      <WalkController />
     </Canvas>
   );
 };

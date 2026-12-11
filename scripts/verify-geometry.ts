@@ -24,6 +24,7 @@ import { generateCityHouseSpecs } from '../src/builders/cityFabric';
 import bedrockData from '../src/data/bedrock-grid.json';
 import { DISTRICTS, LANDMARKS } from '../src/data/landmarks';
 import { PASSION_STAGES } from '../src/data/routes';
+import { getPublishedWalks, WALKS } from '../src/data/walks';
 
 interface Check {
   name: string;
@@ -309,6 +310,42 @@ assertCheck(
   'All v3.0 CC0 Poly Haven HDRI, scanned PBR maps & ASSETS_LICENSES.md verified',
   cc0Present === cc0RequiredFiles.length,
   `${cc0Present}/${cc0RequiredFiles.length} v3.0 CC0 assets & license manifest present`,
+);
+
+// 13. Walkable Commentary Acceptance Checks (Gospel of John 4-Stop Walk)
+const publishedWalks = getPublishedWalks();
+const johnWalk = publishedWalks.find((w) => w.id === 'john');
+const landmarkIds = new Set(LANDMARKS.map((l) => l.id));
+
+assertCheck(
+  'Walkable Commentary Gospel of John walk has all 4 reviewed stops (no draft content in public build)',
+  Boolean(johnWalk) &&
+    johnWalk!.stops.length === 4 &&
+    WALKS.every((w) => w.stops.every((s) => s.reviewStatus === 'reviewed')),
+  `walks=${publishedWalks.length}, johnStops=${johnWalk?.stops.length ?? 0}`,
+);
+
+const allStopsSourcedAndBilingual =
+  Boolean(johnWalk) &&
+  johnWalk!.stops.every(
+    (s) =>
+      landmarkIds.has(s.landmarkId) &&
+      s.verses.length > 0 &&
+      s.verses.every((v) => v.en.length > 0 && v['zh-Hant'].length > 0) &&
+      s.of.en.length > 0 &&
+      s.of['zh-Hant'].length > 0 &&
+      s.behind.en.length > 0 &&
+      s.behind['zh-Hant'].length > 0 &&
+      s.inFront.length >= 1 &&
+      s.sources.length >= 2 &&
+      s.sources.every((src) => src.work.length > 0 && src.pages.length > 0) &&
+      Boolean(s.precision),
+  );
+
+assertCheck(
+  'Every Walkable Commentary stop has valid landmark, bilingual Three Worlds notes, public-domain scripture & academic sources',
+  allStopsSourcedAndBilingual,
+  `verified ${johnWalk?.stops.length ?? 0}/4 stops`,
 );
 
 let failed = 0;

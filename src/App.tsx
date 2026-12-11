@@ -3,7 +3,8 @@ import { JerusalemScene } from './scene/JerusalemScene';
 import { TopBar } from './ui/TopBar';
 import { TimelinePlayer } from './ui/TimelinePlayer';
 import { StoryDrawer } from './ui/StoryDrawer';
-import { useAppStore } from './store/useAppStore';
+import { WalkStudyCard } from './ui/WalkStudyCard';
+import { useAppStore, WalkLens } from './store/useAppStore';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -51,26 +52,61 @@ export const App: React.FC = () => {
     toggleDistricts,
     setLang,
     setActiveStage,
+    enterWalk,
+    exitWalk,
   } = useAppStore();
 
-  // Keyboard shortcuts (X, R, Q, H, M, D, L) + URL query deep-linking (?lang=zh-Hant&stage=5&holyland66=1)
+  // Keyboard shortcuts (orbit mode only; disabled in walk mode to avoid WASD/D conflicts)
+  // + URL query deep-linking (?walk=john&stop=3&lang=zh-Hant or ?lang=zh-Hant&stage=5&holyland66=1)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const langParam = params.get('lang');
     if (langParam === 'zh-Hant' || langParam === 'en') {
       setLang(langParam);
     }
-    const stageParam = params.get('stage');
-    if (stageParam) {
-      const idx = Math.max(0, Math.min(6, parseInt(stageParam, 10) - 1));
-      if (!Number.isNaN(idx)) setActiveStage(idx);
-    }
-    if (params.get('holyland66') === '1') {
-      toggleHolyland66();
+
+    const walkParam = params.get('walk');
+    if (walkParam) {
+      const stopParam = params.get('stop');
+      const stopIdx = stopParam ? Math.max(0, parseInt(stopParam, 10) - 1) : 0;
+      const lensParam = params.get('lens');
+      const validLens: WalkLens | undefined =
+        lensParam === 'passage' ||
+        lensParam === 'of' ||
+        lensParam === 'behind' ||
+        lensParam === 'inFront'
+          ? lensParam
+          : undefined;
+      enterWalk(walkParam, Number.isNaN(stopIdx) ? 0 : stopIdx, validLens);
+    } else {
+      const stageParam = params.get('stage');
+      if (stageParam) {
+        const idx = Math.max(0, Math.min(6, parseInt(stageParam, 10) - 1));
+        if (!Number.isNaN(idx)) setActiveStage(idx);
+      }
+      if (params.get('holyland66') === '1') {
+        toggleHolyland66();
+      }
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      const state = useAppStore.getState();
+      if (state.mode === 'walk') {
+        if (e.key === 'Escape') {
+          exitWalk();
+        }
+        // Conflicting orbit shortcuts (D, X, R, Q, H, M, L) are intentionally disabled in walk mode
+        return;
+      }
+
       const k = e.key.toLowerCase();
       if (k === 'x') toggleCutaway();
       if (k === 'r') toggleRoofs();
@@ -92,6 +128,8 @@ export const App: React.FC = () => {
     toggleDistricts,
     setLang,
     setActiveStage,
+    enterWalk,
+    exitWalk,
   ]);
 
   return (
@@ -102,6 +140,7 @@ export const App: React.FC = () => {
       <TopBar />
       <TimelinePlayer />
       <StoryDrawer />
+      <WalkStudyCard />
     </main>
   );
 };

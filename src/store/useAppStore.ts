@@ -1,7 +1,11 @@
 import { create } from 'zustand';
+import { findWalkById, getPublishedWalks } from '../data/walks';
 
 export type Language = 'en' | 'zh-Hant';
 export type EraFilter = 'all' | 'holyland' | 'early' | 'ministry' | 'passion' | 'lastday';
+export type AppMode = 'orbit' | 'walk';
+export type WalkLens = 'passage' | 'of' | 'behind' | 'inFront';
+
 export type CameraPresetId =
   | 'overview'
   | 'temple-aerial'
@@ -34,6 +38,7 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraTarget> = {
 
 interface AppState {
   lang: Language;
+  mode: AppMode;
   era: EraFilter;
   activeStage: number; // 0..6 for the 7-stage Last Day route
   isPlaying: boolean;
@@ -48,6 +53,15 @@ interface AppState {
   hour: number; // 0..24 local Jerusalem solar hour
   selectedLandmarkId: string | null;
   cameraRequest: CameraTarget | null;
+
+  // Walkable Commentary state
+  activeWalkId: string;
+  activeStopIndex: number;
+  walkLens: WalkLens;
+  isWalking: boolean;
+  walkSpeed: number; // meters per second (adjustable)
+  walkProgress: number; // 0..1 along current pathToNext segment
+  savedOrbitCamera: CameraTarget | null;
 
   setLang: (lang: Language) => void;
   setEra: (era: EraFilter) => void;
@@ -65,10 +79,24 @@ interface AppState {
   selectLandmark: (id: string | null, camera?: CameraTarget) => void;
   flyToPreset: (preset: CameraPresetId) => void;
   clearCameraRequest: () => void;
+
+  // Walkable Commentary actions
+  enterWalk: (walkId?: string, stopIndex?: number, lens?: WalkLens) => void;
+  exitWalk: () => void;
+  setWalkStop: (stopIndex: number) => void;
+  setWalkLens: (lens: WalkLens) => void;
+  setIsWalking: (walking: boolean) => void;
+  setWalkSpeed: (speed: number) => void;
+  setWalkProgress: (progress: number) => void;
+  skipToNextStop: () => void;
+  saveOrbitCamera: (cam: CameraTarget) => void;
 }
 
-export const useAppStore = create<AppState>((set) => ({
+const defaultWalkId = getPublishedWalks()[0]?.id ?? 'john';
+
+export const useAppStore = create<AppState>((set, get) => ({
   lang: 'en',
+  mode: 'orbit',
   era: 'lastday',
   activeStage: 0,
   isPlaying: false,
@@ -83,6 +111,14 @@ export const useAppStore = create<AppState>((set) => ({
   hour: 16.0, // Golden-hour warm Jerusalem sunlight
   selectedLandmarkId: 'herods-temple',
   cameraRequest: null,
+
+  activeWalkId: defaultWalkId,
+  activeStopIndex: 0,
+  walkLens: 'passage',
+  isWalking: false,
+  walkSpeed: 24, // steady eye-level pace (~24 m/s covers a 600 m Jerusalem walk in ~25s)
+  walkProgress: 0,
+  savedOrbitCamera: null,
 
   setLang: (lang) => set({ lang }),
   setEra: (era) => set({ era }),
@@ -110,4 +146,69 @@ export const useAppStore = create<AppState>((set) => ({
     })),
   flyToPreset: (preset) => set({ cameraRequest: CAMERA_PRESETS[preset] }),
   clearCameraRequest: () => set({ cameraRequest: null }),
+
+  enterWalk: (walkId, stopIndex, lens) => {
+    const resolvedWalk = findWalkById(walkId ?? get().activeWalkId) ?? getPublishedWalks()[0];
+    if (!resolvedWalk) return;
+    const maxIdx = Math.max(0, resolvedWalk.stops.length - 1);
+    const clampedIdx =
+      stopIndex !== undefined ? Math.max(0, Math.min(maxIdx, stopIndex)) : get().activeStopIndex;
+    const targetStop = resolvedWalk.stops[clampedIdx];
+    set({
+      mode: 'walk',
+      isPlaying: false,
+      activeWalkId: resolvedWalk.id,
+      activeStopIndex: clampedIdx,
+      walkLens: lens ?? 'passage',
+      isWalking: false,
+      walkProgress: 0,
+      selectedLandmarkId: targetStop?.landmarkId ?? null,
+    });
+  },
+
+  exitWalk: () => {
+    const saved = get().savedOrbitCamera ?? CAMERA_PRESETS.overview;
+    set({
+      mode: 'orbit',
+      isWalking: false,
+      walkProgress: 0,
+      cameraRequest: saved,
+    });
+  },
+
+  setWalkStop: (stopIndex) => {
+    const walk = findWalkById(get().activeWalkId);
+    if (!walk) return;
+    const clamped = Math.max(0, Math.min(walk.stops.length - 1, stopIndex));
+    set({
+      activeStopIndex: clamped,
+      walkLens: 'passage',
+      isWalking: false,
+      walkProgress: 0,
+      selectedLandmarkId: walk.stops[clamped]?.landmarkId ?? null,
+    });
+  },
+
+  setWalkLens: (walkLens) => set({ walkLens }),
+  setIsWalking: (isWalking) => set({ isWalking }),
+  setWalkSpeed: (walkSpeed) => set({ walkSpeed: Math.max(8, Math.min(60, walkSpeed)) }),
+  setWalkProgress: (walkProgress) => set({ walkProgress }),
+
+  skipToNextStop: () => {
+    const { activeWalkId, activeStopIndex } = get();
+    const walk = findWalkById(activeWalkId);
+    if (!walk) return;
+    if (activeStopIndex < walk.stops.length - 1) {
+      const nextIdx = activeStopIndex + 1;
+      set({
+        activeStopIndex: nextIdx,
+        walkLens: 'passage',
+        isWalking: false,
+        walkProgress: 0,
+        selectedLandmarkId: walk.stops[nextIdx]?.landmarkId ?? null,
+      });
+    }
+  },
+
+  saveOrbitCamera: (savedOrbitCamera) => set({ savedOrbitCamera }),
 }));

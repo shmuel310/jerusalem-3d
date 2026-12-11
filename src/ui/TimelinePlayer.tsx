@@ -6,6 +6,7 @@ import { useAppStore } from '../store/useAppStore';
 export const TimelinePlayer: React.FC = () => {
   const {
     lang,
+    mode,
     era,
     activeStage,
     isPlaying,
@@ -20,7 +21,7 @@ export const TimelinePlayer: React.FC = () => {
   const current = PASSION_STAGES[activeStage] ?? PASSION_STAGES[0];
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || mode === 'walk') return;
     const timer = window.setInterval(() => {
       const next = (activeStage + 1) % PASSION_STAGES.length;
       const st = PASSION_STAGES[next];
@@ -28,9 +29,9 @@ export const TimelinePlayer: React.FC = () => {
       selectLandmark(st.landmarkId, st.camera);
     }, 5200);
     return () => window.clearInterval(timer);
-  }, [isPlaying, activeStage, setActiveStage, selectLandmark]);
+  }, [isPlaying, mode, activeStage, setActiveStage, selectLandmark]);
 
-  if (era !== 'lastday' && era !== 'all') return null;
+  if (mode === 'walk' || (era !== 'lastday' && era !== 'all')) return null;
 
   const goTo = (idx: number) => {
     const clamped = Math.max(0, Math.min(PASSION_STAGES.length - 1, idx));

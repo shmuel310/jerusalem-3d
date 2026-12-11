@@ -30,11 +30,11 @@ const PRECISION_BADGES: Record<
 };
 
 export const StoryDrawer: React.FC = () => {
-  const { lang, selectedLandmarkId, selectLandmark } = useAppStore();
+  const { lang, mode, selectedLandmarkId, selectLandmark } = useAppStore();
   const isZh = lang === 'zh-Hant';
   const landmark = LANDMARKS.find((l) => l.id === selectedLandmarkId);
 
-  if (!landmark) return null;
+  if (mode === 'walk' || !landmark) return null;
 
   const badge = PRECISION_BADGES[landmark.precision];
   const districtLabel = DISTRICT_LABELS[landmark.district][lang];
